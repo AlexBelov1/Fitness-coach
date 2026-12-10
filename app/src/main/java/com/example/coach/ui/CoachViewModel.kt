@@ -51,8 +51,11 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
         if (p == null) flowOf(emptyList()) else db.day().flowFor(p.id)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    fun exercisesFor(dayId: Long): Flow<List<ExerciseEntity>> =
+       fun exercisesFor(dayId: Long): Flow<List<ExerciseEntity>> =
         db.exercise().flowFor(dayId)
+
+    fun setHistoryFor(name: String): Flow<List<SetLogEntity>> =
+        db.setLog().flowForExercise(name)
 
     // ============================ ПРОФИЛЬ ============================
 
