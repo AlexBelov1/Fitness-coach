@@ -13,7 +13,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ExerciseEntity::class, LogEntity::class, SetLogEntity::class,
         WeightLogEntity::class, MeasurementEntity::class, AchievementEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -54,11 +54,22 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE measurement ADD COLUMN leftArmCm REAL")
+                db.execSQL("ALTER TABLE measurement ADD COLUMN rightArmCm REAL")
+                db.execSQL("ALTER TABLE measurement ADD COLUMN leftForearmCm REAL")
+                db.execSQL("ALTER TABLE measurement ADD COLUMN rightForearmCm REAL")
+                db.execSQL("ALTER TABLE measurement ADD COLUMN leftThighCm REAL")
+                db.execSQL("ALTER TABLE measurement ADD COLUMN rightThighCm REAL")
+            }
+        }
+
         fun get(ctx: Context): AppDatabase = INSTANCE ?: synchronized(this) {
             INSTANCE ?: Room.databaseBuilder(
                 ctx.applicationContext, AppDatabase::class.java, "coach.db"
             )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .fallbackToDestructiveMigration()
                 .build()
                 .also { INSTANCE = it }
