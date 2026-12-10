@@ -30,6 +30,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.coach.data.db.ProfileEntity
 import com.example.coach.service.ReminderScheduler
@@ -72,43 +73,45 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private data class TabItem(
+    val title: String,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector
+)
+
 @Composable
 fun AppShell(vm: CoachViewModel, profile: ProfileEntity) {
     var tab by remember { mutableIntStateOf(0) }
 
+    val items = remember {
+        listOf(
+            TabItem("Тренер", Icons.Default.Home),
+            TabItem("Прогресс", Icons.Default.Timeline),
+            TabItem("Календарь", Icons.Default.DateRange),
+            TabItem("База", Icons.Default.MenuBook),
+            TabItem("Ещё", Icons.Default.Settings)
+        )
+    }
+
     Scaffold(
         bottomBar = {
             NavigationBar {
-                NavigationBarItem(
-                    selected = tab == 0,
-                    onClick = { tab = 0 },
-                    icon = { Icon(Icons.Default.Home, null) },
-                    label = { Text("Тренер") }
-                )
-                NavigationBarItem(
-                    selected = tab == 1,
-                    onClick = { tab = 1 },
-                    icon = { Icon(Icons.Default.Timeline, null) },
-                    label = { Text("Прогресс") }
-                )
-                NavigationBarItem(
-                    selected = tab == 2,
-                    onClick = { tab = 2 },
-                    icon = { Icon(Icons.Default.DateRange, null) },
-                    label = { Text("Календарь") }
-                )
-                NavigationBarItem(
-                    selected = tab == 3,
-                    onClick = { tab = 3 },
-                    icon = { Icon(Icons.Default.MenuBook, null) },
-                    label = { Text("Библиотека") }
-                )
-                NavigationBarItem(
-                    selected = tab == 4,
-                    onClick = { tab = 4 },
-                    icon = { Icon(Icons.Default.Settings, null) },
-                    label = { Text("Ещё") }
-                )
+                items.forEachIndexed { index, item ->
+                    NavigationBarItem(
+                        selected = tab == index,
+                        onClick = { tab = index },
+                        icon = { Icon(item.icon, contentDescription = item.title) },
+                        label = {
+                            Text(
+                                text = item.title,
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        alwaysShowLabel = false
+                    )
+                }
             }
         }
     ) { padding ->
