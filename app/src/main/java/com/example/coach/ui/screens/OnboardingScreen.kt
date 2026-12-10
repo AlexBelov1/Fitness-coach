@@ -12,6 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -22,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -153,6 +155,24 @@ fun OnboardingScreen(vm: CoachViewModel, existing: ProfileEntity?) {
             }
         }
 
+        Text("Оборудование", fontWeight = FontWeight.Medium)
+        Text(
+            "Отметь, что есть в зале или дома. Отсутствующие упражнения будут заменены.",
+            style = MaterialTheme.typography.bodySmall
+        )
+        EquipmentRow("Штанга и блины", p.hasBarbell) { p = p.copy(hasBarbell = it) }
+        EquipmentRow("Гантели", p.hasDumbbells) { p = p.copy(hasDumbbells = it) }
+        EquipmentRow("Тренажёры и блоки", p.hasMachines) { p = p.copy(hasMachines = it) }
+        EquipmentRow("Турник / брусья", p.hasPullupBar) { p = p.copy(hasPullupBar = it) }
+
+        if (!p.hasBarbell && !p.hasDumbbells && !p.hasMachines && !p.hasPullupBar) {
+            Text(
+                "⚠️ Выбрано только тело: программа будет из упражнений с собственным весом.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error
+            )
+        }
+
         Text("Напоминание о тренировке: ${p.reminderHour}:00")
         Slider(
             value = p.reminderHour.toFloat(),
@@ -173,5 +193,18 @@ fun OnboardingScreen(vm: CoachViewModel, existing: ProfileEntity?) {
         ) {
             Text("Создать программу")
         }
+    }
+}
+
+@Composable
+fun EquipmentRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Checkbox(checked = checked, onCheckedChange = onChange)
+        Text(label)
     }
 }
