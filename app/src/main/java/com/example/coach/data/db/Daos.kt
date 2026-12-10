@@ -76,8 +76,13 @@ interface WeightLogDao {
     @Insert suspend fun insert(w: WeightLogEntity)
     @Query("SELECT * FROM weight_log ORDER BY date DESC LIMIT 14")
     suspend fun last14(): List<WeightLogEntity>
-}
 
+    @Query("SELECT * FROM weight_log WHERE date >= :from AND date < :to ORDER BY date DESC LIMIT 1")
+    suspend fun getForDay(from: Long, to: Long): WeightLogEntity?
+
+    @Query("DELETE FROM weight_log WHERE id = :id")
+    suspend fun deleteById(id: Long)
+}
 @Dao
 interface MeasurementDao {
     @Query("SELECT * FROM measurement ORDER BY date DESC")
