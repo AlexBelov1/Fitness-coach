@@ -244,6 +244,12 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
 // ProgramGenerator — генератор программ + оценка стартовых весов.
 // ==================================================================
 
+// ==================================================================
+// ProgramGenerator — генератор программ + оценка стартовых весов.
+// Учитывает доступное оборудование: если упражнение требует
+// отсутствующий инвентарь — ищет альтернативу из ExerciseLibrary.
+// ==================================================================
+
 object ProgramGenerator {
 
     data class GeneratedDay(val name: String, val exercises: List<GeneratedExercise>)
@@ -312,6 +318,49 @@ object ProgramGenerator {
         )
     )
 
+    /** Требуемое оборудование для упражнения. null = вес тела. */
+    private fun requiredEquipment(name: String): String? = when (name) {
+        "Приседания со штангой", "Жим лёжа", "Становая тяга",
+        "Румынская тяга", "Жим стоя", "Тяга штанги в наклоне",
+        "Тяга штанги к поясу" -> "barbell"
+
+        "Жим гантелей лёжа", "Жим гантелей сидя", "Разведения гантелей",
+        "Махи гантелями в стороны", "Выпады с гантелями",
+        "Подъём на бицепс", "Французский жим", "Шраги" -> "dumbbells"
+
+        "Жим ногами", "Тяга верхнего блока", "Разгибания на трицепс",
+        "Сгибания ног лёжа" -> "machines"
+
+        "Подтягивания", "Отжимания на брусьях" -> "pullupbar"
+
+        else -> null
+    }
+
+    private fun available(name: String, p: ProfileEntity): Boolean =
+        when (requiredEquipment(name)) {
+            "barbell" -> p.hasBarbell
+            "dumbbells" -> p.hasDumbbells
+            "machines" -> p.hasMachines
+            "pullupbar" -> p.hasPullupBar
+            else -> true
+        }
+
+    /**
+     * Подбирает доступное упражнение: если исходное требует
+     * отсутствующий инвентарь — идёт по alternatives из библиотеки.
+     * Если совсем ничего — оставляет исходное (лучше хоть что-то).
+     */
+    private fun pickExercise(original: String, p: ProfileEntity, taken: Set<String>): String {
+        if (available(original, p) && original !in taken) return original
+        val alts = com.example.coach.data.ExerciseLibrary.alternatives(original)
+        for (alt in alts) {
+            if (alt in taken) continue
+            if (com.example.coach.data.ExerciseLibrary.info(alt) == null) continue
+            if (available(alt, p)) return alt
+        }
+        return original
+    }
+
     fun generate(p: ProfileEntity): GeneratedProgram {
         val names = when {
             p.daysPerWeek <= 3 -> listOf("Всё тело A", "Всё тело B", "Всё тело C")
@@ -337,20 +386,27 @@ object ProgramGenerator {
         if (p.level == "ADVANCED") baseSets += 1
 
         val days = names.map { dn ->
-            val list = pool[dn].orEmpty()
-            GeneratedDay(dn, list.map { name ->
-                val info = ExerciseLibrary.info(name)
+            val sourceList = pool[dn].orEmpty()
+            val taken = mutableSetOf<String>()
+
+            val exercises = sourceList.map { originalName ->
+                val finalName = pickExercise(originalName, p, taken)
+                taken += finalName
+
+                val info = com.example.coach.data.ExerciseLibrary.info(finalName)
                 val isCompound = info?.compound ?: true
                 val extra = if (p.level == "ADVANCED" && isCompound) 1 else 0
+
                 GeneratedExercise(
-                    name = name,
+                    name = finalName,
                     sets = (baseSets + extra).coerceIn(2, 6),
                     repsLow = repsLow,
                     repsHigh = repsHigh,
                     restSec = if (isCompound) rest else rest / 2,
                     isCompound = isCompound
                 )
-            })
+            }
+            GeneratedDay(dn, exercises)
         }
         return GeneratedProgram(days)
     }
@@ -389,4 +445,3 @@ object ProgramGenerator {
         return kotlin.math.round(raw * 2) / 2.0
     }
 }
-// === END CoachViewModel.kt ===
