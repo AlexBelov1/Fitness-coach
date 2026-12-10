@@ -23,7 +23,11 @@ data class ProfileEntity(
     val hasBarbell: Boolean = true,
     val hasDumbbells: Boolean = true,
     val hasMachines: Boolean = true,
-    val hasPullupBar: Boolean = true
+    val hasPullupBar: Boolean = true,
+    val injuryKnee: Boolean = false,
+    val injuryShoulder: Boolean = false,
+    val injuryBack: Boolean = false,
+    val injuryElbow: Boolean = false
 )
 
 @Entity(tableName = "program")
