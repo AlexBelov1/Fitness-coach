@@ -246,8 +246,10 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
 
 // ==================================================================
 // ProgramGenerator — генератор программ + оценка стартовых весов.
-// Учитывает доступное оборудование: если упражнение требует
-// отсутствующий инвентарь — ищет альтернативу из ExerciseLibrary.
+// Учитывает:
+//   1) оборудование (hasBarbell / hasDumbbells / hasMachines / hasPullupBar)
+//   2) травмы (injuryKnee / injuryShoulder / injuryBack / injuryElbow)
+// Если упражнение не подходит — ищет альтернативу из ExerciseLibrary.
 // ==================================================================
 
 object ProgramGenerator {
@@ -318,7 +320,6 @@ object ProgramGenerator {
         )
     )
 
-    /** Требуемое оборудование для упражнения. null = вес тела. */
     private fun requiredEquipment(name: String): String? = when (name) {
         "Приседания со штангой", "Жим лёжа", "Становая тяга",
         "Румынская тяга", "Жим стоя", "Тяга штанги в наклоне",
@@ -345,19 +346,54 @@ object ProgramGenerator {
             else -> true
         }
 
-    /**
-     * Подбирает доступное упражнение: если исходное требует
-     * отсутствующий инвентарь — идёт по alternatives из библиотеки.
-     * Если совсем ничего — оставляет исходное (лучше хоть что-то).
-     */
+    /** Какие суставы / зоны нагружает упражнение. */
+    private fun stressedJoints(name: String): Set<String> = when (name) {
+        "Приседания со штангой" -> setOf("knee", "back")
+        "Жим лёжа" -> setOf("shoulder", "elbow")
+        "Становая тяга" -> setOf("back")
+        "Румынская тяга" -> setOf("back")
+        "Жим стоя" -> setOf("shoulder")
+        "Подтягивания" -> setOf("shoulder", "elbow")
+        "Отжимания на брусьях" -> setOf("shoulder", "elbow")
+        "Тяга штанги в наклоне" -> setOf("back", "elbow")
+        "Тяга штанги к поясу" -> setOf("back", "elbow")
+        "Жим ногами" -> setOf("knee")
+        "Болгарский присед" -> setOf("knee")
+        "Выпады с гантелями" -> setOf("knee")
+        "Жим гантелей лёжа" -> setOf("shoulder", "elbow")
+        "Жим гантелей сидя" -> setOf("shoulder")
+        "Тяга верхнего блока" -> setOf("shoulder", "elbow")
+        "Подъём на бицепс" -> setOf("elbow")
+        "Французский жим" -> setOf("elbow")
+        "Разгибания на трицепс" -> setOf("elbow")
+        "Разведения гантелей" -> setOf("shoulder")
+        "Махи гантелями в стороны" -> setOf("shoulder")
+        "Шраги" -> setOf("shoulder")
+        "Гиперэкстензия" -> setOf("back")
+        else -> emptySet()
+    }
+
+    private fun isSafe(name: String, p: ProfileEntity): Boolean {
+        val joints = stressedJoints(name)
+        return !(
+            ("knee" in joints && p.injuryKnee) ||
+            ("shoulder" in joints && p.injuryShoulder) ||
+            ("back" in joints && p.injuryBack) ||
+            ("elbow" in joints && p.injuryElbow)
+        )
+    }
+
     private fun pickExercise(original: String, p: ProfileEntity, taken: Set<String>): String {
-        if (available(original, p) && original !in taken) return original
+        if (available(original, p) && isSafe(original, p) && original !in taken) return original
         val alts = com.example.coach.data.ExerciseLibrary.alternatives(original)
         for (alt in alts) {
             if (alt in taken) continue
             if (com.example.coach.data.ExerciseLibrary.info(alt) == null) continue
-            if (available(alt, p)) return alt
+            if (!available(alt, p)) continue
+            if (!isSafe(alt, p)) continue
+            return alt
         }
+        // безопасную замену не нашли — оставляем оригинал
         return original
     }
 
