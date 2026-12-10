@@ -173,6 +173,16 @@ fun OnboardingScreen(vm: CoachViewModel, existing: ProfileEntity?) {
             )
         }
 
+        Text("Травмы и ограничения", fontWeight = FontWeight.Medium)
+        Text(
+            "Отметь проблемные зоны — упражнения с нагрузкой на них будут заменены.",
+            style = MaterialTheme.typography.bodySmall
+        )
+        EquipmentRow("Колено", p.injuryKnee) { p = p.copy(injuryKnee = it) }
+        EquipmentRow("Плечо", p.injuryShoulder) { p = p.copy(injuryShoulder = it) }
+        EquipmentRow("Поясница", p.injuryBack) { p = p.copy(injuryBack = it) }
+        EquipmentRow("Локоть", p.injuryElbow) { p = p.copy(injuryElbow = it) }
+
         Text("Напоминание о тренировке: ${p.reminderHour}:00")
         Slider(
             value = p.reminderHour.toFloat(),
