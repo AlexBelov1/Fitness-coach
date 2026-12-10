@@ -1,5 +1,10 @@
 package com.example.coach.ui.screens
 
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.content.Intent
+import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
@@ -18,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -34,6 +41,7 @@ import com.example.coach.data.db.ProfileEntity
 import com.example.coach.domain.AchievementEngine
 import com.example.coach.service.ReminderScheduler
 import com.example.coach.ui.CoachViewModel
+import com.example.coach.widget.TrainerWidgetReceiver
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -53,6 +61,7 @@ fun MoreScreen(vm: CoachViewModel, profile: ProfileEntity) {
     var shoulder by remember { mutableStateOf(profile.injuryShoulder) }
     var back by remember { mutableStateOf(profile.injuryBack) }
     var elbow by remember { mutableStateOf(profile.injuryElbow) }
+    var showWidgetHelp by remember { mutableStateOf(false) }
 
     Column(
         Modifier
@@ -61,8 +70,37 @@ fun MoreScreen(vm: CoachViewModel, profile: ProfileEntity) {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Достижения", style = MaterialTheme.typography.headlineSmall)
+        Text("Виджет", style = MaterialTheme.typography.headlineSmall)
+        Text(
+            "Виджет показывает следующую тренировку и стрик прямо на главном экране телефона.",
+            style = MaterialTheme.typography.bodySmall
+        )
+        Button(
+            onClick = {
+                val mgr = AppWidgetManager.getInstance(ctx)
+                if (Build.VERSION.SDK_INT >= 26 && mgr.isRequestPinAppWidgetSupported) {
+                    val provider = ComponentName(ctx, TrainerWidgetReceiver::class.java)
+                    val success = PendingIntent.getBroadcast(
+                        ctx, 0,
+                        Intent().setAction("WIDGET_PINNED"),
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+                    @Suppress("DEPRECATION")
+                    mgr.requestPinAppWidget(provider, null, success)
+                } else {
+                    showWidgetHelp = true
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Добавить виджет на главный экран") }
+        OutlinedButton(
+            onClick = { showWidgetHelp = true },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Как добавить вручную") }
 
+        Spacer(Modifier.height(20.dp))
+
+        Text("Достижения", style = MaterialTheme.typography.headlineSmall)
         AchievementEngine.all.forEach { a ->
             val isUnlocked = a.code in unlocked
             Card(Modifier.fillMaxWidth()) {
@@ -79,10 +117,8 @@ fun MoreScreen(vm: CoachViewModel, profile: ProfileEntity) {
                             achievements.firstOrNull { it.code == a.code }?.let {
                                 Text(
                                     "Получено: ${
-                                        SimpleDateFormat(
-                                            "dd.MM.yyyy",
-                                            Locale.getDefault()
-                                        ).format(Date(it.unlockedAt))
+                                        SimpleDateFormat("dd.MM.yyyy", Locale.getDefault())
+                                            .format(Date(it.unlockedAt))
                                     }",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.primary
@@ -97,22 +133,12 @@ fun MoreScreen(vm: CoachViewModel, profile: ProfileEntity) {
         Spacer(Modifier.height(20.dp))
 
         Text("Оборудование", style = MaterialTheme.typography.headlineSmall)
-        Text(
-            "Если снять галочку — упражнения с этим инвентарём будут заменены альтернативами.",
-            style = MaterialTheme.typography.bodySmall
-        )
         EquipmentToggle("Штанга и блины", barbell) { barbell = it }
         EquipmentToggle("Гантели", dumbbells) { dumbbells = it }
         EquipmentToggle("Тренажёры и блоки", machines) { machines = it }
         EquipmentToggle("Турник / брусья", pullupBar) { pullupBar = it }
 
-        Spacer(Modifier.height(20.dp))
-
         Text("Травмы и ограничения", style = MaterialTheme.typography.headlineSmall)
-        Text(
-            "Если отметить зону — упражнения с нагрузкой на неё будут заменены.",
-            style = MaterialTheme.typography.bodySmall
-        )
         EquipmentToggle("Колено", knee) { knee = it }
         EquipmentToggle("Плечо", shoulder) { shoulder = it }
         EquipmentToggle("Поясница", back) { back = it }
@@ -121,14 +147,10 @@ fun MoreScreen(vm: CoachViewModel, profile: ProfileEntity) {
         Button(
             onClick = {
                 val updated = profile.copy(
-                    hasBarbell = barbell,
-                    hasDumbbells = dumbbells,
-                    hasMachines = machines,
-                    hasPullupBar = pullupBar,
-                    injuryKnee = knee,
-                    injuryShoulder = shoulder,
-                    injuryBack = back,
-                    injuryElbow = elbow
+                    hasBarbell = barbell, hasDumbbells = dumbbells,
+                    hasMachines = machines, hasPullupBar = pullupBar,
+                    injuryKnee = knee, injuryShoulder = shoulder,
+                    injuryBack = back, injuryElbow = elbow
                 )
                 vm.saveProfile(updated, regenerate = true)
             },
@@ -145,8 +167,7 @@ fun MoreScreen(vm: CoachViewModel, profile: ProfileEntity) {
         Slider(
             value = hour.toFloat(),
             onValueChange = { hour = it.toInt() },
-            valueRange = 5f..23f,
-            steps = 17
+            valueRange = 5f..23f, steps = 17
         )
         Button(
             onClick = {
@@ -163,14 +184,10 @@ fun MoreScreen(vm: CoachViewModel, profile: ProfileEntity) {
             onClick = {
                 vm.saveProfile(
                     profile.copy(
-                        hasBarbell = barbell,
-                        hasDumbbells = dumbbells,
-                        hasMachines = machines,
-                        hasPullupBar = pullupBar,
-                        injuryKnee = knee,
-                        injuryShoulder = shoulder,
-                        injuryBack = back,
-                        injuryElbow = elbow
+                        hasBarbell = barbell, hasDumbbells = dumbbells,
+                        hasMachines = machines, hasPullupBar = pullupBar,
+                        injuryKnee = knee, injuryShoulder = shoulder,
+                        injuryBack = back, injuryElbow = elbow
                     ),
                     regenerate = true
                 )
@@ -188,14 +205,37 @@ fun MoreScreen(vm: CoachViewModel, profile: ProfileEntity) {
             style = MaterialTheme.typography.bodySmall
         )
     }
+
+    if (showWidgetHelp) {
+        AlertDialog(
+            onDismissRequest = { showWidgetHelp = false },
+            title = { Text("Как добавить виджет") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("1. Сверни приложение и перейди на главный экран")
+                    Text("2. Долгое нажатие на пустом месте экрана")
+                    Text("3. Выбери «Виджеты» / «Widgets»")
+                    Text("4. Найди «Тренер» в списке приложений")
+                    Text("5. Перетащи «Следующая тренировка» на экран")
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Виджет покажет текущий день, первое упражнение с весом и стрик. " +
+                            "Обновляется раз в 30 мин и сразу после сохранения тренировки.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton({ showWidgetHelp = false }) { Text("Понятно") }
+            }
+        )
+    }
 }
 
 @Composable
 private fun EquipmentToggle(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(vertical = 2.dp),
+        Modifier.fillMaxWidth().padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Checkbox(checked = checked, onCheckedChange = onChange)
