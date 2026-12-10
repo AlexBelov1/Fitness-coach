@@ -160,6 +160,8 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
                     db.program().latest()?.let { applyPhase(it) }
                 }
             }
+                        // Обновить виджет после сохранения тренировки
+            com.example.coach.widget.TrainerWidget().updateAll(getApplication())
         }
     }
 
