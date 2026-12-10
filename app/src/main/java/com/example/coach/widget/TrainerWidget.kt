@@ -1,8 +1,9 @@
 package com.example.coach.widget
 
 import android.content.Context
-import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceId
+import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.provideContent
@@ -17,13 +18,7 @@ import androidx.glance.layout.padding
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
-import androidx.glance.unit.ColorProvider
-import androidx.glance.unit.dp
 import com.example.coach.data.db.AppDatabase
-import com.example.coach.data.db.ExerciseEntity
-import com.example.coach.data.db.LogEntity
-import com.example.coach.data.db.ProfileEntity
-import com.example.coach.data.db.WorkoutDayEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -35,7 +30,8 @@ class TrainerWidget : GlanceAppWidget() {
         provideContent {
             GlanceTheme {
                 Column(
-                    modifier = androidx.glance.layout.fillMaxSize()
+                    modifier = GlanceModifier
+                        .fillMaxSize()
                         .background(GlanceTheme.colors.surface)
                         .padding(12.dp)
                 ) {
@@ -46,7 +42,7 @@ class TrainerWidget : GlanceAppWidget() {
                             color = GlanceTheme.colors.onSurface
                         )
                     )
-                    Spacer(modifier = androidx.glance.layout.height(4.dp))
+                    Spacer(modifier = GlanceModifier.height(4.dp))
                     Text(
                         text = state.dayName ?: "Нет программы",
                         style = TextStyle(
@@ -54,13 +50,13 @@ class TrainerWidget : GlanceAppWidget() {
                             color = GlanceTheme.colors.primary
                         )
                     )
-                    Spacer(modifier = androidx.glance.layout.height(4.dp))
+                    Spacer(modifier = GlanceModifier.height(4.dp))
                     Text(
                         text = state.exerciseHint,
                         style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant)
                     )
-                    Spacer(modifier = androidx.glance.layout.height(8.dp))
-                    Row(modifier = androidx.glance.layout.fillMaxWidth()) {
+                    Spacer(modifier = GlanceModifier.height(8.dp))
+                    Row(modifier = GlanceModifier.fillMaxWidth()) {
                         Text(
                             text = "🔥 ${state.streak}",
                             style = TextStyle(
