@@ -1,0 +1,177 @@
+package com.example.coach.ui.screens
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import com.example.coach.data.db.ProfileEntity
+import com.example.coach.service.ReminderScheduler
+import com.example.coach.ui.CoachViewModel
+
+@Composable
+fun OnboardingScreen(vm: CoachViewModel, existing: ProfileEntity?) {
+    var p by remember { mutableStateOf(existing ?: ProfileEntity()) }
+    val ctx = LocalContext.current
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(
+            "Настроим тренера",
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Bold
+        )
+        Text(
+            "Заполни параметры — и программа будет под тебя.",
+            style = MaterialTheme.typography.bodyMedium
+        )
+
+        Text("Пол", fontWeight = FontWeight.Medium)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = p.gender == "MALE",
+                onClick = { p = p.copy(gender = "MALE") },
+                label = { Text("Мужской") }
+            )
+            FilterChip(
+                selected = p.gender == "FEMALE",
+                onClick = { p = p.copy(gender = "FEMALE") },
+                label = { Text("Женский") }
+            )
+        }
+
+        Text("Возраст: ${p.age}")
+        Slider(
+            value = p.age.toFloat(),
+            onValueChange = { p = p.copy(age = it.toInt()) },
+            valueRange = 14f..80f,
+            steps = 65
+        )
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = p.weightKg.toString(),
+                onValueChange = { v ->
+                    v.toDoubleOrNull()?.let { p = p.copy(weightKg = it) }
+                },
+                label = { Text("Вес, кг") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.weight(1f)
+            )
+            OutlinedTextField(
+                value = p.heightCm.toString(),
+                onValueChange = { v ->
+                    v.toDoubleOrNull()?.let { p = p.copy(heightCm = it) }
+                },
+                label = { Text("Рост, см") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        Text("Активность в быту", fontWeight = FontWeight.Medium)
+        listOf(
+            "SEDENTARY" to "Сидячий",
+            "LIGHT" to "Лёгкая",
+            "MODERATE" to "Средняя",
+            "HIGH" to "Высокая",
+            "ATHLETE" to "Спортсмен"
+        ).forEach { (k, label) ->
+            FilterChip(
+                selected = p.activity == k,
+                onClick = { p = p.copy(activity = k) },
+                label = { Text(label) },
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+
+        Text("Цель", fontWeight = FontWeight.Medium)
+        listOf(
+            "STRENGTH" to "Сила",
+            "HYPERTROPHY" to "Масса",
+            "FAT_LOSS" to "Жиросжигание"
+        ).forEach { (k, label) ->
+            FilterChip(
+                selected = p.goal == k,
+                onClick = { p = p.copy(goal = k) },
+                label = { Text(label) },
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+
+        Text("Уровень", fontWeight = FontWeight.Medium)
+        listOf(
+            "BEGINNER" to "Новичок",
+            "INTERMEDIATE" to "Средний",
+            "ADVANCED" to "Продвинутый"
+        ).forEach { (k, label) ->
+            FilterChip(
+                selected = p.level == k,
+                onClick = { p = p.copy(level = k) },
+                label = { Text(label) },
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+
+        Text("Тренировок в неделю: ${p.daysPerWeek}")
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            (2..6).forEach { d ->
+                FilterChip(
+                    selected = p.daysPerWeek == d,
+                    onClick = { p = p.copy(daysPerWeek = d) },
+                    label = { Text("$d") }
+                )
+            }
+        }
+
+        Text("Напоминание о тренировке: ${p.reminderHour}:00")
+        Slider(
+            value = p.reminderHour.toFloat(),
+            onValueChange = { p = p.copy(reminderHour = it.toInt()) },
+            valueRange = 5f..23f,
+            steps = 17
+        )
+
+        Spacer(Modifier.height(12.dp))
+
+        Button(
+            onClick = {
+                val done = p.copy(onboarded = true)
+                vm.saveProfile(done, regenerate = true)
+                ReminderScheduler.scheduleAll(ctx, done.reminderHour)
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Создать программу")
+        }
+    }
+}
