@@ -1,5 +1,6 @@
 package com.example.coach.ui.screens
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -77,6 +78,18 @@ fun TrainerScreen(vm: CoachViewModel, profile: ProfileEntity) {
 
     var showLog by remember { mutableStateOf(false) }
     var showWarmup by remember { mutableStateOf(false) }
+    var detailExercise by remember { mutableStateOf<ExerciseEntity?>(null) }
+
+    // ---- Если открыт экран упражнения — показываем его и выходим ----
+    val detail = detailExercise
+    if (detail != null) {
+        ExerciseDetailScreen(
+            vm = vm,
+            exercise = detail,
+            onBack = { detailExercise = null }
+        )
+        return
+    }
 
     Column(
         Modifier
@@ -149,9 +162,13 @@ fun TrainerScreen(vm: CoachViewModel, profile: ProfileEntity) {
         }
 
         exercises.forEach { ex ->
-            ExerciseCard(ex, onStartTimer = {
-                RestTimerService.start(context, ex.restSec)
-            })
+            ExerciseCard(
+                ex = ex,
+                onStartTimer = {
+                    RestTimerService.start(context, ex.restSec)
+                },
+                onOpenDetail = { detailExercise = ex }
+            )
         }
 
         Spacer(Modifier.height(8.dp))
@@ -175,9 +192,17 @@ fun TrainerScreen(vm: CoachViewModel, profile: ProfileEntity) {
 }
 
 @Composable
-fun ExerciseCard(ex: ExerciseEntity, onStartTimer: () -> Unit) {
+fun ExerciseCard(
+    ex: ExerciseEntity,
+    onStartTimer: () -> Unit,
+    onOpenDetail: () -> Unit
+) {
     var showInfo by remember { mutableStateOf(false) }
-    Card(Modifier.fillMaxWidth()) {
+    Card(
+        Modifier
+            .fillMaxWidth()
+            .clickable { onOpenDetail() }
+    ) {
         Column(
             Modifier.padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -257,8 +282,7 @@ fun LogDialog(
         title = { Text("Тренировка: $dayName") },
         text = {
             Column(
-                Modifier
-                    .verticalScroll(rememberScrollState()),
+                Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 rows.forEach { r ->
