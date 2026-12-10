@@ -1,7 +1,7 @@
-// === START CoachViewModel.kt ===
 package com.example.coach.ui
 
 import android.app.Application
+import androidx.glance.appwidget.updateAll
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.coach.data.ExerciseLibrary
@@ -18,6 +18,7 @@ import com.example.coach.domain.AchievementEngine
 import com.example.coach.domain.Periodization
 import com.example.coach.domain.Phase
 import com.example.coach.domain.TdeeEngine
+import com.example.coach.widget.TrainerWidget
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.flatMapLatest
@@ -51,7 +52,7 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
         if (p == null) flowOf(emptyList()) else db.day().flowFor(p.id)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-       fun exercisesFor(dayId: Long): Flow<List<ExerciseEntity>> =
+    fun exercisesFor(dayId: Long): Flow<List<ExerciseEntity>> =
         db.exercise().flowFor(dayId)
 
     fun setHistoryFor(name: String): Flow<List<SetLogEntity>> =
@@ -160,8 +161,11 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
                     db.program().latest()?.let { applyPhase(it) }
                 }
             }
-                        // Обновить виджет после сохранения тренировки
-            com.example.coach.widget.TrainerWidget().updateAll(getApplication())
+
+            // Обновить виджет после сохранения тренировки
+            runCatching {
+                TrainerWidget().updateAll(getApplication())
+            }
         }
     }
 
@@ -241,10 +245,6 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
         else -> (tdee * 0.80).toInt()
     }
 }
-
-// ==================================================================
-// ProgramGenerator — генератор программ + оценка стартовых весов.
-// ==================================================================
 
 // ==================================================================
 // ProgramGenerator — генератор программ + оценка стартовых весов.
@@ -348,7 +348,6 @@ object ProgramGenerator {
             else -> true
         }
 
-    /** Какие суставы / зоны нагружает упражнение. */
     private fun stressedJoints(name: String): Set<String> = when (name) {
         "Приседания со штангой" -> setOf("knee", "back")
         "Жим лёжа" -> setOf("shoulder", "elbow")
@@ -395,7 +394,6 @@ object ProgramGenerator {
             if (!isSafe(alt, p)) continue
             return alt
         }
-        // безопасную замену не нашли — оставляем оригинал
         return original
     }
 
