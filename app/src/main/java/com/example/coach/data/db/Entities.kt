@@ -95,14 +95,20 @@ data class WeightLogEntity(
 
 @Entity(tableName = "measurement")
 data class MeasurementEntity(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+   @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val date: Long,
     val chestCm: Double? = null,
     val waistCm: Double? = null,
     val hipCm: Double? = null,
     val armCm: Double? = null,
     val thighCm: Double? = null,
-    val photoPath: String? = null
+    val photoPath: String? = null,
+    val leftArmCm: Double? = null,
+    val rightArmCm: Double? = null,
+    val leftForearmCm: Double? = null,
+    val rightForearmCm: Double? = null,
+    val leftThighCm: Double? = null,
+    val rightThighCm: Double? = null
 )
 
 @Entity(tableName = "achievement")
