@@ -38,6 +38,15 @@ fun OnboardingScreen(vm: CoachViewModel, existing: ProfileEntity?) {
     var p by remember { mutableStateOf(existing ?: ProfileEntity()) }
     val ctx = LocalContext.current
 
+    var weightText by remember {
+        mutableStateOf(if (existing?.onboarded == true) existing.weightKg.toString() else "")
+    }
+    var heightText by remember {
+        mutableStateOf(if (existing?.onboarded == true) existing.heightCm.toString() else "")
+    }
+    var weightError by remember { mutableStateOf(false) }
+    var heightError by remember { mutableStateOf(false) }
+
     Column(
         Modifier
             .fillMaxSize()
@@ -79,22 +88,28 @@ fun OnboardingScreen(vm: CoachViewModel, existing: ProfileEntity?) {
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
-                value = p.weightKg.toString(),
+                value = weightText,
                 onValueChange = { v ->
-                    v.toDoubleOrNull()?.let { p = p.copy(weightKg = it) }
+                    weightText = v.filter { c -> c.isDigit() || c == '.' }
+                    weightError = false
                 },
-                label = { Text("Вес, кг") },
+                label = { Text("Вес, кг *") },
                 singleLine = true,
+                isError = weightError,
+                supportingText = if (weightError) ({ Text("Обязательное поле") }) else null,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.weight(1f)
             )
             OutlinedTextField(
-                value = p.heightCm.toString(),
+                value = heightText,
                 onValueChange = { v ->
-                    v.toDoubleOrNull()?.let { p = p.copy(heightCm = it) }
+                    heightText = v.filter { c -> c.isDigit() || c == '.' }
+                    heightError = false
                 },
-                label = { Text("Рост, см") },
+                label = { Text("Рост, см *") },
                 singleLine = true,
+                isError = heightError,
+                supportingText = if (heightError) ({ Text("Обязательное поле") }) else null,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.weight(1f)
             )
@@ -165,14 +180,6 @@ fun OnboardingScreen(vm: CoachViewModel, existing: ProfileEntity?) {
         EquipmentRow("Тренажёры и блоки", p.hasMachines) { p = p.copy(hasMachines = it) }
         EquipmentRow("Турник / брусья", p.hasPullupBar) { p = p.copy(hasPullupBar = it) }
 
-        if (!p.hasBarbell && !p.hasDumbbells && !p.hasMachines && !p.hasPullupBar) {
-            Text(
-                "⚠️ Выбрано только тело: программа будет из упражнений с собственным весом.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error
-            )
-        }
-
         Text("Травмы и ограничения", fontWeight = FontWeight.Medium)
         Text(
             "Отметь проблемные зоны — упражнения с нагрузкой на них будут заменены.",
@@ -195,7 +202,17 @@ fun OnboardingScreen(vm: CoachViewModel, existing: ProfileEntity?) {
 
         Button(
             onClick = {
-                val done = p.copy(onboarded = true)
+                val w = weightText.toDoubleOrNull()
+                val h = heightText.toDoubleOrNull()
+                weightError = w == null || w <= 0.0
+                heightError = h == null || h <= 0.0
+                if (weightError || heightError) return@Button
+
+                val done = p.copy(
+                    weightKg = w!!,
+                    heightCm = h!!,
+                    onboarded = true
+                )
                 vm.saveProfile(done, regenerate = true)
                 ReminderScheduler.scheduleAll(ctx, done.reminderHour)
             },
