@@ -1,0 +1,103 @@
+package com.example.coach.data.db
+
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+
+@Entity(tableName = "profile")
+data class ProfileEntity(
+    @PrimaryKey val id: Int = 1,
+    val age: Int = 25,
+    val gender: String = "MALE",
+    val weightKg: Double = 70.0,
+    val heightCm: Double = 175.0,
+    val activity: String = "MODERATE",
+    val goal: String = "HYPERTROPHY",
+    val level: String = "BEGINNER",
+    val daysPerWeek: Int = 3,
+    val reminderHour: Int = 19,
+    val onboarded: Boolean = false,
+    val tdeeOverride: Double? = null,
+    val streak: Int = 0,
+    val bestStreak: Int = 0,
+    val lastTrainingAt: Long? = null
+)
+
+@Entity(tableName = "program")
+data class ProgramEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val goal: String,
+    val level: String,
+    val daysPerWeek: Int,
+    val createdAt: Long,
+    val mesocycleWeek: Int = 1,
+    val phase: String = "ACCUMULATION"
+)
+
+@Entity(tableName = "workout_day")
+data class WorkoutDayEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val programId: Long,
+    val name: String,
+    val orderIndex: Int
+)
+
+@Entity(tableName = "exercise")
+data class ExerciseEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val dayId: Long,
+    val name: String,
+    val sets: Int,
+    val repsLow: Int,
+    val repsHigh: Int,
+    val restSec: Int,
+    val isCompound: Boolean,
+    val orderIndex: Int,
+    val currentWeightKg: Double
+)
+
+@Entity(tableName = "log_entry")
+data class LogEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val date: Long,
+    val dayName: String,
+    val completed: Boolean,
+    val volume: Double,
+    val rpe: Int,
+    val isDeload: Boolean = false
+)
+
+@Entity(tableName = "set_log")
+data class SetLogEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val entryId: Long,
+    val exerciseName: String,
+    val sets: Int,
+    val reps: Int,
+    val weightKg: Double,
+    val rpe: Int
+)
+
+@Entity(tableName = "weight_log")
+data class WeightLogEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val date: Long,
+    val weightKg: Double
+)
+
+@Entity(tableName = "measurement")
+data class MeasurementEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val date: Long,
+    val chestCm: Double? = null,
+    val waistCm: Double? = null,
+    val hipCm: Double? = null,
+    val armCm: Double? = null,
+    val thighCm: Double? = null,
+    val photoPath: String? = null
+)
+
+@Entity(tableName = "achievement")
+data class AchievementEntity(
+    @PrimaryKey val code: String,
+    val unlockedAt: Long
+)
