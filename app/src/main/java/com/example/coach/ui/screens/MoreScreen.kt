@@ -13,6 +13,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
@@ -20,8 +21,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -40,7 +43,12 @@ fun MoreScreen(vm: CoachViewModel, profile: ProfileEntity) {
     val achievements by vm.achievements.collectAsStateWithLifecycle()
     val unlocked = remember(achievements) { achievements.map { it.code }.toSet() }
     val ctx = LocalContext.current
+
     var hour by remember { mutableIntStateOf(profile.reminderHour) }
+    var barbell by remember { mutableStateOf(profile.hasBarbell) }
+    var dumbbells by remember { mutableStateOf(profile.hasDumbbells) }
+    var machines by remember { mutableStateOf(profile.hasMachines) }
+    var pullupBar by remember { mutableStateOf(profile.hasPullupBar) }
 
     Column(
         Modifier
@@ -84,6 +92,31 @@ fun MoreScreen(vm: CoachViewModel, profile: ProfileEntity) {
 
         Spacer(Modifier.height(20.dp))
 
+        Text("Оборудование", style = MaterialTheme.typography.headlineSmall)
+        Text(
+            "Если снять галочку — упражнения с этим инвентарём будут заменены альтернативами.",
+            style = MaterialTheme.typography.bodySmall
+        )
+        EquipmentRow("Штанга и блины", barbell) { barbell = it }
+        EquipmentRow("Гантели", dumbbells) { dumbbells = it }
+        EquipmentRow("Тренажёры и блоки", machines) { machines = it }
+        EquipmentRow("Турник / брусья", pullupBar) { pullupBar = it }
+
+        Button(
+            onClick = {
+                val updated = profile.copy(
+                    hasBarbell = barbell,
+                    hasDumbbells = dumbbells,
+                    hasMachines = machines,
+                    hasPullupBar = pullupBar
+                )
+                vm.saveProfile(updated, regenerate = true)
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Применить и перегенерировать") }
+
+        Spacer(Modifier.height(20.dp))
+
         Text("Напоминания", style = MaterialTheme.typography.headlineSmall)
         Text(
             "Тренировка в $hour:00 (вес — 8:00, итоги недели — Пн 10:00)",
@@ -107,7 +140,17 @@ fun MoreScreen(vm: CoachViewModel, profile: ProfileEntity) {
 
         Text("Программа", style = MaterialTheme.typography.headlineSmall)
         OutlinedButton(
-            onClick = { vm.saveProfile(profile, regenerate = true) },
+            onClick = {
+                vm.saveProfile(
+                    profile.copy(
+                        hasBarbell = barbell,
+                        hasDumbbells = dumbbells,
+                        hasMachines = machines,
+                        hasPullupBar = pullupBar
+                    ),
+                    regenerate = true
+                )
+            },
             modifier = Modifier.fillMaxWidth()
         ) { Text("Сгенерировать заново") }
 
@@ -120,5 +163,18 @@ fun MoreScreen(vm: CoachViewModel, profile: ProfileEntity) {
                 "данные наружу, всё хранится локально.",
             style = MaterialTheme.typography.bodySmall
         )
+    }
+}
+
+@Composable
+private fun EquipmentRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Checkbox(checked = checked, onCheckedChange = onChange)
+        Text(label)
     }
 }
