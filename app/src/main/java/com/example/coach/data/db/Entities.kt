@@ -27,7 +27,8 @@ data class ProfileEntity(
     val injuryKnee: Boolean = false,
     val injuryShoulder: Boolean = false,
     val injuryBack: Boolean = false,
-    val injuryElbow: Boolean = false
+    val injuryElbow: Boolean = false,
+    val waterGoalMl: Int = 2000 // Новая строка
 )
 
 @Entity(tableName = "program")
