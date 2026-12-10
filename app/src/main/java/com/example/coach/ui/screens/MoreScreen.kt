@@ -97,10 +97,10 @@ fun MoreScreen(vm: CoachViewModel, profile: ProfileEntity) {
             "Если снять галочку — упражнения с этим инвентарём будут заменены альтернативами.",
             style = MaterialTheme.typography.bodySmall
         )
-        EquipmentRow("Штанга и блины", barbell) { barbell = it }
-        EquipmentRow("Гантели", dumbbells) { dumbbells = it }
-        EquipmentRow("Тренажёры и блоки", machines) { machines = it }
-        EquipmentRow("Турник / брусья", pullupBar) { pullupBar = it }
+        EquipmentToggle("Штанга и блины", barbell) { barbell = it }
+        EquipmentToggle("Гантели", dumbbells) { dumbbells = it }
+        EquipmentToggle("Тренажёры и блоки", machines) { machines = it }
+        EquipmentToggle("Турник / брусья", pullupBar) { pullupBar = it }
 
         Button(
             onClick = {
@@ -167,7 +167,7 @@ fun MoreScreen(vm: CoachViewModel, profile: ProfileEntity) {
 }
 
 @Composable
-private fun EquipmentRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun EquipmentToggle(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
