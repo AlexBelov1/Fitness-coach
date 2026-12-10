@@ -33,6 +33,9 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.coach.data.db.MeasurementEntity
@@ -66,32 +69,28 @@ fun ProgressScreen(vm: CoachViewModel, profile: ProfileEntity) {
 
         profileState?.let { p ->
             val tdee = vm.estimateTdee(p)
-            Card {
+            Card(Modifier.fillMaxWidth()) {
                 Row(
-                    Modifier.padding(12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Column {
-                        Text("🔥 Стрик", style = MaterialTheme.typography.labelSmall)
-                        Text(
-                            "${p.streak} / ${p.bestStreak}",
-                            style = MaterialTheme.typography.titleLarge
-                        )
-                    }
-                    Column {
-                        Text("TDEE", style = MaterialTheme.typography.labelSmall)
-                        Text(
-                            "${tdee.toInt()} ккал",
-                            style = MaterialTheme.typography.titleLarge
-                        )
-                    }
-                    Column {
-                        Text("Цель", style = MaterialTheme.typography.labelSmall)
-                        Text(
-                            "${vm.targetKcal(tdee, p.goal)} ккал",
-                            style = MaterialTheme.typography.titleLarge
-                        )
-                    }
+                    StatCell(
+                        title = "🔥 Стрик",
+                        value = "${p.streak} / ${p.bestStreak}",
+                        modifier = Modifier.weight(1f)
+                    )
+                    StatCell(
+                        title = "TDEE",
+                        value = "${tdee.toInt()}",
+                        modifier = Modifier.weight(1f)
+                    )
+                    StatCell(
+                        title = "Цель",
+                        value = "${vm.targetKcal(tdee, p.goal)}",
+                        modifier = Modifier.weight(1f)
+                    )
                 }
             }
         }
@@ -211,6 +210,36 @@ fun ProgressScreen(vm: CoachViewModel, profile: ProfileEntity) {
             vm.addMeasurement(m)
             showMeasurements = false
         }
+    }
+}
+
+@Composable
+private fun StatCell(
+    title: String,
+    value: String,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            title,
+            style = MaterialTheme.typography.labelSmall,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center
+        )
+        Text(
+            value,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center
+        )
     }
 }
 
