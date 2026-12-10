@@ -1,0 +1,94 @@
+package com.example.coach.data.db
+
+import androidx.room.*
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface ProfileDao {
+    @Query("SELECT * FROM profile WHERE id = 1") fun flow(): Flow<ProfileEntity?>
+    @Query("SELECT * FROM profile WHERE id = 1") suspend fun get(): ProfileEntity?
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun save(p: ProfileEntity)
+    @Query("UPDATE profile SET streak=:s, bestStreak=:b, lastTrainingAt=:at WHERE id=1")
+    suspend fun updateStreak(s: Int, b: Int, at: Long)
+    @Query("UPDATE profile SET tdeeOverride=:t WHERE id=1") suspend fun updateTdee(t: Double)
+}
+
+@Dao
+interface ProgramDao {
+    @Query("SELECT * FROM program ORDER BY createdAt DESC LIMIT 1") fun flowLatest(): Flow<ProgramEntity?>
+    @Query("SELECT * FROM program ORDER BY createdAt DESC LIMIT 1") suspend fun latest(): ProgramEntity?
+    @Insert suspend fun insert(p: ProgramEntity): Long
+    @Query("DELETE FROM program") suspend fun clear()
+    @Query("UPDATE program SET mesocycleWeek=:w, phase=:p WHERE id=:id")
+    suspend fun advance(id: Long, w: Int, p: String)
+}
+
+@Dao
+interface DayDao {
+    @Query("SELECT * FROM workout_day WHERE programId=:pid ORDER BY orderIndex")
+    fun flowFor(pid: Long): Flow<List<WorkoutDayEntity>>
+    @Query("SELECT * FROM workout_day WHERE programId=:pid ORDER BY orderIndex")
+    suspend fun forProgram(pid: Long): List<WorkoutDayEntity>
+    @Insert suspend fun insert(d: WorkoutDayEntity): Long
+    @Query("DELETE FROM workout_day WHERE programId=:pid") suspend fun clearFor(pid: Long)
+}
+
+@Dao
+interface ExerciseDao {
+    @Query("SELECT * FROM exercise WHERE dayId=:did ORDER BY orderIndex")
+    suspend fun forDay(did: Long): List<ExerciseEntity>
+    @Query("SELECT * FROM exercise WHERE dayId=:did ORDER BY orderIndex")
+    fun flowFor(did: Long): Flow<List<ExerciseEntity>>
+    @Query("SELECT * FROM exercise WHERE name=:name LIMIT 1")
+    suspend fun byName(name: String): ExerciseEntity?
+    @Insert suspend fun insert(e: ExerciseEntity): Long
+    @Query("UPDATE exercise SET currentWeightKg=:w WHERE name=:name")
+    suspend fun updateWeight(name: String, w: Double)
+    @Query("UPDATE exercise SET sets=:s WHERE dayId=:did AND name=:name")
+    suspend fun updateSets(did: Long, name: String, s: Int)
+    @Query("UPDATE exercise SET name=:newName WHERE dayId=:did AND name=:oldName")
+    suspend fun swapExercise(did: Long, oldName: String, newName: String)
+    @Query("DELETE FROM exercise WHERE dayId=:did") suspend fun clearFor(did: Long)
+}
+
+@Dao
+interface LogDao {
+    @Query("SELECT * FROM log_entry ORDER BY date DESC") fun flowAll(): Flow<List<LogEntity>>
+    @Query("SELECT * FROM log_entry ORDER BY date DESC") suspend fun all(): List<LogEntity>
+    @Insert suspend fun insert(l: LogEntity): Long
+    @Query("SELECT COUNT(*) FROM log_entry WHERE completed=1") suspend fun completedCount(): Int
+}
+
+@Dao
+interface SetLogDao {
+    @Query("SELECT * FROM set_log WHERE exerciseName=:name ORDER BY id ASC")
+    fun flowForExercise(name: String): Flow<List<SetLogEntity>>
+    @Query("SELECT * FROM set_log WHERE exerciseName=:name ORDER BY id ASC")
+    suspend fun forExercise(name: String): List<SetLogEntity>
+    @Insert suspend fun insertAll(list: List<SetLogEntity>)
+    @Query("SELECT DISTINCT exerciseName FROM set_log") suspend fun allExercises(): List<String>
+}
+
+@Dao
+interface WeightLogDao {
+    @Query("SELECT * FROM weight_log ORDER BY date ASC")
+    fun flowAll(): Flow<List<WeightLogEntity>>
+    @Insert suspend fun insert(w: WeightLogEntity)
+    @Query("SELECT * FROM weight_log ORDER BY date DESC LIMIT 14")
+    suspend fun last14(): List<WeightLogEntity>
+}
+
+@Dao
+interface MeasurementDao {
+    @Query("SELECT * FROM measurement ORDER BY date DESC")
+    fun flowAll(): Flow<List<MeasurementEntity>>
+    @Insert suspend fun insert(m: MeasurementEntity)
+    @Query("DELETE FROM measurement WHERE id=:id") suspend fun delete(id: Long)
+}
+
+@Dao
+interface AchievementDao {
+    @Query("SELECT * FROM achievement") fun flowAll(): Flow<List<AchievementEntity>>
+    @Query("SELECT * FROM achievement") suspend fun all(): List<AchievementEntity>
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun unlock(a: AchievementEntity)
+}
