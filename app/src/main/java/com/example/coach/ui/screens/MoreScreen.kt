@@ -49,6 +49,10 @@ fun MoreScreen(vm: CoachViewModel, profile: ProfileEntity) {
     var dumbbells by remember { mutableStateOf(profile.hasDumbbells) }
     var machines by remember { mutableStateOf(profile.hasMachines) }
     var pullupBar by remember { mutableStateOf(profile.hasPullupBar) }
+    var knee by remember { mutableStateOf(profile.injuryKnee) }
+    var shoulder by remember { mutableStateOf(profile.injuryShoulder) }
+    var back by remember { mutableStateOf(profile.injuryBack) }
+    var elbow by remember { mutableStateOf(profile.injuryElbow) }
 
     Column(
         Modifier
@@ -102,13 +106,29 @@ fun MoreScreen(vm: CoachViewModel, profile: ProfileEntity) {
         EquipmentToggle("Тренажёры и блоки", machines) { machines = it }
         EquipmentToggle("Турник / брусья", pullupBar) { pullupBar = it }
 
+        Spacer(Modifier.height(20.dp))
+
+        Text("Травмы и ограничения", style = MaterialTheme.typography.headlineSmall)
+        Text(
+            "Если отметить зону — упражнения с нагрузкой на неё будут заменены.",
+            style = MaterialTheme.typography.bodySmall
+        )
+        EquipmentToggle("Колено", knee) { knee = it }
+        EquipmentToggle("Плечо", shoulder) { shoulder = it }
+        EquipmentToggle("Поясница", back) { back = it }
+        EquipmentToggle("Локоть", elbow) { elbow = it }
+
         Button(
             onClick = {
                 val updated = profile.copy(
                     hasBarbell = barbell,
                     hasDumbbells = dumbbells,
                     hasMachines = machines,
-                    hasPullupBar = pullupBar
+                    hasPullupBar = pullupBar,
+                    injuryKnee = knee,
+                    injuryShoulder = shoulder,
+                    injuryBack = back,
+                    injuryElbow = elbow
                 )
                 vm.saveProfile(updated, regenerate = true)
             },
@@ -146,7 +166,11 @@ fun MoreScreen(vm: CoachViewModel, profile: ProfileEntity) {
                         hasBarbell = barbell,
                         hasDumbbells = dumbbells,
                         hasMachines = machines,
-                        hasPullupBar = pullupBar
+                        hasPullupBar = pullupBar,
+                        injuryKnee = knee,
+                        injuryShoulder = shoulder,
+                        injuryBack = back,
+                        injuryElbow = elbow
                     ),
                     regenerate = true
                 )
