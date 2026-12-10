@@ -19,7 +19,11 @@ data class ProfileEntity(
     val tdeeOverride: Double? = null,
     val streak: Int = 0,
     val bestStreak: Int = 0,
-    val lastTrainingAt: Long? = null
+    val lastTrainingAt: Long? = null,
+    val hasBarbell: Boolean = true,
+    val hasDumbbells: Boolean = true,
+    val hasMachines: Boolean = true,
+    val hasPullupBar: Boolean = true
 )
 
 @Entity(tableName = "program")
