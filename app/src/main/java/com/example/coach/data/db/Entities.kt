@@ -20,15 +20,43 @@ data class ProfileEntity(
     val streak: Int = 0,
     val bestStreak: Int = 0,
     val lastTrainingAt: Long? = null,
+
+    // --- Свободные веса ---
     val hasBarbell: Boolean = true,
     val hasDumbbells: Boolean = true,
-    val hasMachines: Boolean = true,
+    val hasKettlebell: Boolean = false,
+    val hasWeightPlates: Boolean = true,
+    val hasEzBar: Boolean = false,
+    val hasBench: Boolean = true,
+    val hasSquatRack: Boolean = false,
     val hasPullupBar: Boolean = true,
+    val hasDipBar: Boolean = false,
+
+    // --- Тренажёры и блоки ---
+    val hasCableMachine: Boolean = false,
+    val hasLatPulldown: Boolean = false,
+    val hasLegPress: Boolean = false,
+    val hasSmithMachine: Boolean = false,
+    val hasHackSquat: Boolean = false,
+    val hasCardioMachine: Boolean = false,
+
+    // --- Функциональный инвентарь ---
+    val hasResistanceBands: Boolean = false,
+    val hasMat: Boolean = false,
+    val hasFoamRoller: Boolean = false,
+    val hasMedicineBall: Boolean = false,
+    val hasBattleRopes: Boolean = false,
+    val hasPlyoBox: Boolean = false,
+    val hasWeightVest: Boolean = false,
+    val hasTrx: Boolean = false,
+
+    // --- Травмы ---
     val injuryKnee: Boolean = false,
     val injuryShoulder: Boolean = false,
     val injuryBack: Boolean = false,
     val injuryElbow: Boolean = false,
-    val waterGoalMl: Int = 2000 // Новая строка
+
+    val waterGoalMl: Int = 2000
 )
 
 @Entity(tableName = "program")
@@ -95,7 +123,7 @@ data class WeightLogEntity(
 
 @Entity(tableName = "measurement")
 data class MeasurementEntity(
-   @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val date: Long,
     val chestCm: Double? = null,
     val waistCm: Double? = null,
