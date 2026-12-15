@@ -54,61 +54,31 @@ fun OnboardingScreen(vm: CoachViewModel, existing: ProfileEntity?) {
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Text(
-            "Настроим тренера",
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold
-        )
-        Text(
-            "Заполни параметры — и программа будет под тебя.",
-            style = MaterialTheme.typography.bodyMedium
-        )
+        Text("Настроим тренера", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Text("Заполни параметры — и программа будет под тебя.", style = MaterialTheme.typography.bodyMedium)
 
         Text("Пол", fontWeight = FontWeight.Medium)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(
-                selected = p.gender == "MALE",
-                onClick = { p = p.copy(gender = "MALE") },
-                label = { Text("Мужской") }
-            )
-            FilterChip(
-                selected = p.gender == "FEMALE",
-                onClick = { p = p.copy(gender = "FEMALE") },
-                label = { Text("Женский") }
-            )
+            FilterChip(selected = p.gender == "MALE", onClick = { p = p.copy(gender = "MALE") }, label = { Text("Мужской") })
+            FilterChip(selected = p.gender == "FEMALE", onClick = { p = p.copy(gender = "FEMALE") }, label = { Text("Женский") })
         }
 
         Text("Возраст: ${p.age}")
-        Slider(
-            value = p.age.toFloat(),
-            onValueChange = { p = p.copy(age = it.toInt()) },
-            valueRange = 14f..80f,
-            steps = 65
-        )
+        Slider(p.age.toFloat(), { p = p.copy(age = it.toInt()) }, valueRange = 14f..80f, steps = 65)
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
                 value = weightText,
-                onValueChange = { v ->
-                    weightText = v.filter { c -> c.isDigit() || c == '.' }
-                    weightError = false
-                },
-                label = { Text("Вес, кг *") },
-                singleLine = true,
-                isError = weightError,
+                onValueChange = { weightText = it.filter { c -> c.isDigit() || c == '.' }; weightError = false },
+                label = { Text("Вес, кг *") }, singleLine = true, isError = weightError,
                 supportingText = if (weightError) ({ Text("Обязательное поле") }) else null,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.weight(1f)
             )
             OutlinedTextField(
                 value = heightText,
-                onValueChange = { v ->
-                    heightText = v.filter { c -> c.isDigit() || c == '.' }
-                    heightError = false
-                },
-                label = { Text("Рост, см *") },
-                singleLine = true,
-                isError = heightError,
+                onValueChange = { heightText = it.filter { c -> c.isDigit() || c == '.' }; heightError = false },
+                label = { Text("Рост, см *") }, singleLine = true, isError = heightError,
                 supportingText = if (heightError) ({ Text("Обязательное поле") }) else null,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.weight(1f)
@@ -117,86 +87,74 @@ fun OnboardingScreen(vm: CoachViewModel, existing: ProfileEntity?) {
 
         Text("Активность в быту", fontWeight = FontWeight.Medium)
         listOf(
-            "SEDENTARY" to "Сидячий",
-            "LIGHT" to "Лёгкая",
-            "MODERATE" to "Средняя",
-            "HIGH" to "Высокая",
-            "ATHLETE" to "Спортсмен"
+            "SEDENTARY" to "Сидячий", "LIGHT" to "Лёгкая",
+            "MODERATE" to "Средняя", "HIGH" to "Высокая", "ATHLETE" to "Спортсмен"
         ).forEach { (k, label) ->
-            FilterChip(
-                selected = p.activity == k,
-                onClick = { p = p.copy(activity = k) },
-                label = { Text(label) },
-                modifier = Modifier.fillMaxWidth()
-            )
+            FilterChip(selected = p.activity == k, onClick = { p = p.copy(activity = k) }, label = { Text(label) }, modifier = Modifier.fillMaxWidth())
         }
 
         Text("Цель", fontWeight = FontWeight.Medium)
-        listOf(
-            "STRENGTH" to "Сила",
-            "HYPERTROPHY" to "Масса",
-            "FAT_LOSS" to "Жиросжигание"
-        ).forEach { (k, label) ->
-            FilterChip(
-                selected = p.goal == k,
-                onClick = { p = p.copy(goal = k) },
-                label = { Text(label) },
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
+        listOf("STRENGTH" to "Сила", "HYPERTROPHY" to "Масса", "FAT_LOSS" to "Жиросжигание")
+            .forEach { (k, label) ->
+                FilterChip(selected = p.goal == k, onClick = { p = p.copy(goal = k) }, label = { Text(label) }, modifier = Modifier.fillMaxWidth())
+            }
 
         Text("Уровень", fontWeight = FontWeight.Medium)
-        listOf(
-            "BEGINNER" to "Новичок",
-            "INTERMEDIATE" to "Средний",
-            "ADVANCED" to "Продвинутый"
-        ).forEach { (k, label) ->
-            FilterChip(
-                selected = p.level == k,
-                onClick = { p = p.copy(level = k) },
-                label = { Text(label) },
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
+        listOf("BEGINNER" to "Новичок", "INTERMEDIATE" to "Средний", "ADVANCED" to "Продвинутый")
+            .forEach { (k, label) ->
+                FilterChip(selected = p.level == k, onClick = { p = p.copy(level = k) }, label = { Text(label) }, modifier = Modifier.fillMaxWidth())
+            }
 
         Text("Тренировок в неделю: ${p.daysPerWeek}")
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             (2..6).forEach { d ->
-                FilterChip(
-                    selected = p.daysPerWeek == d,
-                    onClick = { p = p.copy(daysPerWeek = d) },
-                    label = { Text("$d") }
-                )
+                FilterChip(selected = p.daysPerWeek == d, onClick = { p = p.copy(daysPerWeek = d) }, label = { Text("$d") })
             }
         }
 
+        // ===================== ОБОРУДОВАНИЕ =====================
         Text("Оборудование", fontWeight = FontWeight.Medium)
-        Text(
-            "Отметь, что есть в зале или дома. Отсутствующие упражнения будут заменены.",
-            style = MaterialTheme.typography.bodySmall
-        )
-        EquipmentRow("Штанга и блины", p.hasBarbell) { p = p.copy(hasBarbell = it) }
-        EquipmentRow("Гантели", p.hasDumbbells) { p = p.copy(hasDumbbells = it) }
-        EquipmentRow("Тренажёры и блоки", p.hasMachines) { p = p.copy(hasMachines = it) }
-        EquipmentRow("Турник / брусья", p.hasPullupBar) { p = p.copy(hasPullupBar = it) }
+        Text("Отметь, что есть в зале или дома.", style = MaterialTheme.typography.bodySmall)
 
+        Text("Свободные веса", fontWeight = FontWeight.SemiBold)
+        EquipmentRow("Штанга", p.hasBarbell) { p = p.copy(hasBarbell = it) }
+        EquipmentRow("Гантели", p.hasDumbbells) { p = p.copy(hasDumbbells = it) }
+        EquipmentRow("Гиря", p.hasKettlebell) { p = p.copy(hasKettlebell = it) }
+        EquipmentRow("Блины (диски)", p.hasWeightPlates) { p = p.copy(hasWeightPlates = it) }
+        EquipmentRow("EZ-гриф", p.hasEzBar) { p = p.copy(hasEzBar = it) }
+        EquipmentRow("Скамья", p.hasBench) { p = p.copy(hasBench = it) }
+        EquipmentRow("Стойка для приседаний", p.hasSquatRack) { p = p.copy(hasSquatRack = it) }
+        EquipmentRow("Турник", p.hasPullupBar) { p = p.copy(hasPullupBar = it) }
+        EquipmentRow("Брусья", p.hasDipBar) { p = p.copy(hasDipBar = it) }
+
+        Text("Тренажёры и блоки", fontWeight = FontWeight.SemiBold)
+        EquipmentRow("Блочный тренажёр (кроссовер)", p.hasCableMachine) { p = p.copy(hasCableMachine = it) }
+        EquipmentRow("Тяга верхнего блока", p.hasLatPulldown) { p = p.copy(hasLatPulldown = it) }
+        EquipmentRow("Жим ногами", p.hasLegPress) { p = p.copy(hasLegPress = it) }
+        EquipmentRow("Машина Смита", p.hasSmithMachine) { p = p.copy(hasSmithMachine = it) }
+        EquipmentRow("Гакк-приседания", p.hasHackSquat) { p = p.copy(hasHackSquat = it) }
+        EquipmentRow("Кардио-тренажёр", p.hasCardioMachine) { p = p.copy(hasCardioMachine = it) }
+
+        Text("Функциональный инвентарь", fontWeight = FontWeight.SemiBold)
+        EquipmentRow("Резинки", p.hasResistanceBands) { p = p.copy(hasResistanceBands = it) }
+        EquipmentRow("Коврик", p.hasMat) { p = p.copy(hasMat = it) }
+        EquipmentRow("Массажный ролл (foam roller)", p.hasFoamRoller) { p = p.copy(hasFoamRoller = it) }
+        EquipmentRow("Медбол", p.hasMedicineBall) { p = p.copy(hasMedicineBall = it) }
+        EquipmentRow("Канаты (battle ropes)", p.hasBattleRopes) { p = p.copy(hasBattleRopes = it) }
+        EquipmentRow("Плиометрический ящик", p.hasPlyoBox) { p = p.copy(hasPlyoBox = it) }
+        EquipmentRow("Утяжелительный жилет", p.hasWeightVest) { p = p.copy(hasWeightVest = it) }
+        EquipmentRow("TRX-петли", p.hasTrx) { p = p.copy(hasTrx = it) }
+
+        // ===================== ТРАВМЫ =====================
         Text("Травмы и ограничения", fontWeight = FontWeight.Medium)
-        Text(
-            "Отметь проблемные зоны — упражнения с нагрузкой на них будут заменены.",
-            style = MaterialTheme.typography.bodySmall
-        )
+        Text("Отметь проблемные зоны — упражнения с нагрузкой на них будут заменены.", style = MaterialTheme.typography.bodySmall)
         EquipmentRow("Колено", p.injuryKnee) { p = p.copy(injuryKnee = it) }
         EquipmentRow("Плечо", p.injuryShoulder) { p = p.copy(injuryShoulder = it) }
         EquipmentRow("Поясница", p.injuryBack) { p = p.copy(injuryBack = it) }
         EquipmentRow("Локоть", p.injuryElbow) { p = p.copy(injuryElbow = it) }
 
         Text("Напоминание о тренировке: ${p.reminderHour}:00")
-        Slider(
-            value = p.reminderHour.toFloat(),
-            onValueChange = { p = p.copy(reminderHour = it.toInt()) },
-            valueRange = 5f..23f,
-            steps = 17
-        )
+        Slider(p.reminderHour.toFloat(), { p = p.copy(reminderHour = it.toInt()) }, valueRange = 5f..23f, steps = 17)
 
         Spacer(Modifier.height(12.dp))
 
@@ -208,27 +166,19 @@ fun OnboardingScreen(vm: CoachViewModel, existing: ProfileEntity?) {
                 heightError = h == null || h <= 0.0
                 if (weightError || heightError) return@Button
 
-                val done = p.copy(
-                    weightKg = w!!,
-                    heightCm = h!!,
-                    onboarded = true
-                )
+                val done = p.copy(weightKg = w!!, heightCm = h!!, onboarded = true)
                 vm.saveProfile(done, regenerate = true)
                 ReminderScheduler.scheduleAll(ctx, done.reminderHour)
             },
             modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Создать программу")
-        }
+        ) { Text("Создать программу") }
     }
 }
 
 @Composable
 fun EquipmentRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(vertical = 2.dp),
+        Modifier.fillMaxWidth().padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Checkbox(checked = checked, onCheckedChange = onChange)
