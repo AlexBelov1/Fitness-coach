@@ -1,5 +1,6 @@
 package com.example.coach.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,8 +29,10 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -58,6 +61,35 @@ fun TrainerScreen(vm: CoachViewModel, profile: ProfileEntity) {
 
     val context = LocalContext.current
 
+    // Состояние таймера (глобальный observable RestTimerService)
+    var remaining by remember { mutableIntStateOf(0) }
+    var total by remember { mutableIntStateOf(0) }
+    var paused by remember { mutableStateOf(false) }
+
+    DisposableEffect(Unit) {
+        val listener: (Int, Int, Boolean) -> Unit = { rem, tot, p ->
+            remaining = rem
+            total = tot
+            paused = p
+        }
+        RestTimerService.observe(listener)
+        onDispose { RestTimerService.unobserve(listener) }
+    }
+
+    // ---- Детальный экран упражнения ----
+    var detailExercise by remember { mutableStateOf<ExerciseEntity?>(null) }
+
+    val detail = detailExercise
+    if (detail != null) {
+        BackHandler { detailExercise = null }
+        ExerciseDetailScreen(
+            vm = vm,
+            exercise = detail,
+            onBack = { detailExercise = null }
+        )
+        return
+    }
+
     if (days.isEmpty()) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -78,18 +110,6 @@ fun TrainerScreen(vm: CoachViewModel, profile: ProfileEntity) {
 
     var showLog by remember { mutableStateOf(false) }
     var showWarmup by remember { mutableStateOf(false) }
-    var detailExercise by remember { mutableStateOf<ExerciseEntity?>(null) }
-
-    // ---- Если открыт экран упражнения — показываем его и выходим ----
-    val detail = detailExercise
-    if (detail != null) {
-        ExerciseDetailScreen(
-            vm = vm,
-            exercise = detail,
-            onBack = { detailExercise = null }
-        )
-        return
-    }
 
     Column(
         Modifier
@@ -98,6 +118,33 @@ fun TrainerScreen(vm: CoachViewModel, profile: ProfileEntity) {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
+        // ---- Плашка таймера (только когда активен) ----
+        if (remaining > 0 || total > 0) {
+            Card(
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer
+                ),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    Modifier.padding(12.dp).fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        "⏱ Отдых: ${formatTime(remaining)}${if (paused) " (пауза)" else ""}",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    TextButton(onClick = {
+                        RestTimerService.cancel(context)
+                        remaining = 0
+                        total = 0
+                    }) { Text("Стоп") }
+                }
+            }
+        }
+
         Text(
             "Сегодня: ${today.name}",
             style = MaterialTheme.typography.headlineSmall,
@@ -166,6 +213,8 @@ fun TrainerScreen(vm: CoachViewModel, profile: ProfileEntity) {
                 ex = ex,
                 onStartTimer = {
                     RestTimerService.start(context, ex.restSec)
+                    remaining = ex.restSec
+                    total = ex.restSec
                 },
                 onOpenDetail = { detailExercise = ex }
             )
@@ -190,6 +239,8 @@ fun TrainerScreen(vm: CoachViewModel, profile: ProfileEntity) {
         }
     }
 }
+
+private fun formatTime(sec: Int): String = "%02d:%02d".format(sec / 60, sec % 60)
 
 @Composable
 fun ExerciseCard(
