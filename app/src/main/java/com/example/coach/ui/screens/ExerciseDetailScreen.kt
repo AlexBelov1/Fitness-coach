@@ -11,20 +11,28 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.coach.data.ExerciseLibrary
 import com.example.coach.data.db.ExerciseEntity
+import com.example.coach.data.db.SetLogEntity
 import com.example.coach.domain.OneRepMax
 import com.example.coach.ui.CoachViewModel
 
@@ -37,16 +45,45 @@ fun ExerciseDetailScreen(
     val history by vm.setHistoryFor(exercise.name)
         .collectAsStateWithLifecycle(initialValue = emptyList())
 
-    val recentSets = remember(history) { history.takeLast(3) }
-    val oneRm = remember(recentSets) {
-        OneRepMax.estimate(recentSets.map { it.weightKg to it.reps })
+    var currentWeight by remember(exercise.id) { mutableStateOf(exercise.currentWeightKg) }
+    var showEditWeight by remember { mutableStateOf(false) }
+
+    val isTime = ExerciseLibrary.isTimeBased(exercise.name)
+
+    val grouped: List<Pair<Long, List<SetLogEntity>>> = remember(history) {
+        history.groupBy { it.entryId }.toList().sortedBy { it.first }
     }
 
-    val prSet = remember(history) {
-        history.maxByOrNull { OneRepMax.epley(it.weightKg, it.reps) }
+    val chartPoints = remember(grouped, isTime) {
+        grouped.mapIndexed { i, (_, sets) ->
+            val value = if (isTime) {
+                sets.maxOfOrNull { it.reps.toFloat() } ?: 0f
+            } else {
+                sets.maxOfOrNull { it.weightKg.toFloat() } ?: 0f
+            }
+            ChartPoint(value, "Т${i + 1}")
+        }
     }
-    val pr = remember(prSet) {
-        prSet?.let { OneRepMax.epley(it.weightKg, it.reps) } ?: 0.0
+
+    val oneRm = remember(grouped, isTime) {
+        if (isTime) 0.0
+        else {
+            val bests = grouped.takeLast(3).mapNotNull { (_, sets) ->
+                sets.maxByOrNull { OneRepMax.epley(it.weightKg, it.reps) }
+            }
+            OneRepMax.estimate(bests.map { it.weightKg to it.reps })
+        }
+    }
+
+    val prSet = remember(history, isTime) {
+        if (isTime) history.maxByOrNull { it.reps }
+        else history.maxByOrNull { OneRepMax.epley(it.weightKg, it.reps) }
+    }
+    val prValue = remember(prSet, isTime) {
+        prSet?.let {
+            if (isTime) it.reps.toDouble()
+            else OneRepMax.epley(it.weightKg, it.reps)
+        } ?: 0.0
     }
 
     Column(
@@ -67,99 +104,144 @@ fun ExerciseDetailScreen(
             )
         }
 
-        // ---- Ключевые показатели ----
         Card {
             Row(
                 Modifier.padding(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Column {
-                    Text("Рабочий вес", style = MaterialTheme.typography.labelSmall)
-                    Text(
-                        if (exercise.currentWeightKg > 0)
-                            "${"%.1f".format(exercise.currentWeightKg)} кг"
-                        else "—",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                Column {
-                    Text("1RM (расч.)", style = MaterialTheme.typography.labelSmall)
-                    Text(
-                        if (oneRm > 0) "${"%.1f".format(oneRm)} кг" else "—",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                Column {
-                    Text("PR", style = MaterialTheme.typography.labelSmall)
-                    Text(
-                        if (pr > 0) "${"%.1f".format(pr)} кг" else "—",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
-                    )
+                if (!isTime) {
+                    Column {
+                        Text("Рабочий вес", style = MaterialTheme.typography.labelSmall)
+                        Text(
+                            if (currentWeight > 0) "${"%.1f".format(currentWeight)} кг" else "—",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Column {
+                        Text("1RM (расч.)", style = MaterialTheme.typography.labelSmall)
+                        Text(
+                            if (oneRm > 0) "${"%.1f".format(oneRm)} кг" else "—",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Column {
+                        Text("PR", style = MaterialTheme.typography.labelSmall)
+                        Text(
+                            if (prValue > 0) "${"%.1f".format(prValue)} кг" else "—",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                } else {
+                    Column {
+                        Text("Макс. время", style = MaterialTheme.typography.labelSmall)
+                        Text(
+                            if (prValue > 0) "${prValue.toInt()} сек" else "—",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
             }
         }
 
-        // ---- График веса ----
-        Text("Прогресс веса", style = MaterialTheme.typography.titleMedium)
+        if (!isTime) {
+            OutlinedButton(
+                onClick = { showEditWeight = true },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("✏️ Изменить рабочий вес вручную") }
+        }
+
+        Text(
+            if (isTime) "Прогресс: максимум секунд" else "Прогресс веса",
+            style = MaterialTheme.typography.titleMedium
+        )
         LineChart(
-            points = history.mapIndexed { i, s ->
-                ChartPoint(s.weightKg.toFloat(), "${i + 1}")
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(160.dp),
-            yFormatter = { "%.1f".format(it) }
+            points = chartPoints,
+            modifier = Modifier.fillMaxWidth().height(160.dp),
+            yFormatter = { if (isTime) "%.0fс".format(it) else "%.1f".format(it) }
         )
 
-        // ---- Лучший подход ----
         prSet?.let { s ->
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp)) {
                     Text("Лучший подход", fontWeight = FontWeight.Medium)
                     Text(
-                        "${"%.1f".format(s.weightKg)} кг × ${s.reps} повт. (RPE ${s.rpe})",
+                        if (isTime) "${s.reps} сек (RPE ${s.rpe})"
+                        else "${"%.1f".format(s.weightKg)} кг × ${s.reps} повт. (RPE ${s.rpe})",
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
             }
         }
 
-        // ---- История подходов ----
-        Text("Последние подходы", style = MaterialTheme.typography.titleMedium)
+        Text("Последние тренировки", style = MaterialTheme.typography.titleMedium)
 
-        if (history.isEmpty()) {
+        if (grouped.isEmpty()) {
             Text(
                 "Пока нет записей. Отметь тренировку — и здесь появится история.",
                 style = MaterialTheme.typography.bodySmall
             )
         } else {
-            history.takeLast(10).reversed().forEachIndexed { i, s ->
+            grouped.takeLast(5).reversed().forEachIndexed { idx, (entryId, sets) ->
+                val trainingNumber = grouped.size - idx
                 Card(Modifier.fillMaxWidth()) {
-                    Row(
-                        Modifier
-                            .padding(10.dp)
-                            .fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                    Column(
+                        Modifier.padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Text(
-                            "№${history.size - i}",
+                            "Тренировка #$trainingNumber",
+                            fontWeight = FontWeight.Medium,
                             style = MaterialTheme.typography.bodySmall
                         )
-                        Text(
-                            "${"%.1f".format(s.weightKg)} кг × ${s.reps} × ${s.sets}",
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.Medium
-                        )
-                        Text(
-                            "RPE ${s.rpe}",
-                            style = MaterialTheme.typography.bodySmall
-                        )
+                        sets.forEachIndexed { i, s ->
+                            Text(
+                                if (isTime) "Подход ${i + 1}: ${s.reps} сек (RPE ${s.rpe})"
+                                else "Подход ${i + 1}: ${"%.1f".format(s.weightKg)} кг × ${s.reps} (RPE ${s.rpe})",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
                     }
                 }
             }
         }
+    }
+
+    if (showEditWeight) {
+        var txt by remember { mutableStateOf(currentWeight.toString()) }
+        AlertDialog(
+            onDismissRequest = { showEditWeight = false },
+            title = { Text("Изменить рабочий вес") },
+            text = {
+                Column {
+                    Text(
+                        "Новое значение заменит текущий вес. Авто-прогрессия продолжит работать от него.",
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
+                    OutlinedTextField(
+                        value = txt,
+                        onValueChange = { txt = it.filter { c -> c.isDigit() || c == '.' } },
+                        label = { Text("кг") },
+                        singleLine = true
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    txt.toDoubleOrNull()?.let { newKg ->
+                        vm.setExerciseWeight(exercise.name, newKg)
+                        currentWeight = newKg
+                    }
+                    showEditWeight = false
+                }) { Text("Сохранить") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEditWeight = false }) { Text("Отмена") }
+            }
+        )
     }
 }
