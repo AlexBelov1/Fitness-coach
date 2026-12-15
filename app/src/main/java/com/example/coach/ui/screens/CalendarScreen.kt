@@ -7,9 +7,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -17,10 +19,15 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -40,11 +47,22 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
 
+private data class DayInfo(
+    val year: Int,
+    val month: Int,
+    val day: Int,
+    val dateMs: Long
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CalendarScreen(vm: CoachViewModel) {
     val logs by vm.logs.collectAsStateWithLifecycle()
     var monthOffset by remember { mutableIntStateOf(0) }
-    var selectedLog by remember { mutableStateOf<LogEntity?>(null) }
+    var selectedDay by remember { mutableStateOf<DayInfo?>(null) }
+    var showSheet by remember { mutableStateOf(false) }
+    var showWeightDialog by remember { mutableStateOf(false) }
+    val sheetState = rememberModalBottomSheetState()
 
     val cal = remember(monthOffset) {
         Calendar.getInstance().apply {
@@ -68,7 +86,6 @@ fun CalendarScreen(vm: CoachViewModel) {
     val todayCal = Calendar.getInstance()
     val todayKey = "${todayCal.get(Calendar.YEAR)}-${todayCal.get(Calendar.MONTH)}-${todayCal.get(Calendar.DAY_OF_MONTH)}"
 
-    // Статистика месяца
     val monthLogs = remember(logs, monthOffset) {
         val (y, m) = cal.get(Calendar.YEAR) to cal.get(Calendar.MONTH)
         logs.filter { log ->
@@ -108,20 +125,32 @@ fun CalendarScreen(vm: CoachViewModel) {
                 item { Box(Modifier.aspectRatio(1f)) }
             }
             items((1..daysInMonth).toList()) { day ->
-                val key = "${cal.get(Calendar.YEAR)}-${cal.get(Calendar.MONTH)}-$day"
+                val year = cal.get(Calendar.YEAR)
+                val month = cal.get(Calendar.MONTH)
+                val key = "$year-$month-$day"
                 val dayLogs = logByDay[key] ?: emptyList()
                 val hasLog = dayLogs.any { it.completed }
                 val deload = dayLogs.any { it.isDeload }
                 val isToday = key == todayKey
-                val logToShow = dayLogs.firstOrNull { it.completed }
 
                 Box(
                     Modifier
                         .aspectRatio(1f)
                         .padding(2.dp)
-                        .then(if (isToday) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, CircleShape) else Modifier)
-                        .clickable(enabled = logToShow != null) {
-                            selectedLog = logToShow
+                        .then(
+                            if (isToday) Modifier.border(
+                                2.dp, MaterialTheme.colorScheme.primary, CircleShape
+                            ) else Modifier
+                        )
+                        .clickable {
+                            val c = Calendar.getInstance().apply {
+                                set(Calendar.YEAR, year)
+                                set(Calendar.MONTH, month)
+                                set(Calendar.DAY_OF_MONTH, day)
+                                set(Calendar.HOUR_OF_DAY, 12)
+                            }
+                            selectedDay = DayInfo(year, month, day, c.timeInMillis)
+                            showSheet = true
                         },
                     contentAlignment = Alignment.Center
                 ) {
@@ -149,7 +178,6 @@ fun CalendarScreen(vm: CoachViewModel) {
             }
         }
 
-        // Легенда
         Row(
             Modifier.fillMaxWidth().padding(vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -159,22 +187,13 @@ fun CalendarScreen(vm: CoachViewModel) {
             LegendItem(Color.Transparent, "Сегодня", outlined = true)
         }
 
-        // Статистика месяца
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp)) {
                 Text("Итоги месяца", fontWeight = FontWeight.Medium)
                 Text("Тренировок: ${monthLogs.size}")
                 if (monthLogs.isNotEmpty()) {
-                    Text(
-                        "Средний RPE: ${
-                            "%.1f".format(monthLogs.map { it.rpe }.average())
-                        }"
-                    )
-                    Text(
-                        "Суммарный объём: ${
-                            monthLogs.sumOf { it.volume }.toInt()
-                        } у.е."
-                    )
+                    Text("Средний RPE: ${"%.1f".format(monthLogs.map { it.rpe }.average())}")
+                    Text("Суммарный объём: ${monthLogs.sumOf { it.volume }.toInt()} у.е.")
                 } else {
                     Text(
                         "Нет тренировок в этом месяце",
@@ -186,30 +205,102 @@ fun CalendarScreen(vm: CoachViewModel) {
         }
     }
 
-    selectedLog?.let { log ->
-        AlertDialog(
-            onDismissRequest = { selectedLog = null },
-            title = { Text(log.dayName) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault())
-                            .format(java.util.Date(log.date)),
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    Text("RPE: ${log.rpe}")
-                    Text("Объём: ${log.volume.toInt()} у.е.")
-                    if (log.isDeload) {
-                        Text(
-                            "Неделя разгрузки",
-                            color = Color(0xFFF57F17),
-                            fontWeight = FontWeight.Medium
-                        )
+    // ---- Bottom sheet: действия по дню ----
+    if (showSheet && selectedDay != null) {
+        val day = selectedDay!!
+        val key = "${day.year}-${day.month}-${day.day}"
+        val dayLogs = logByDay[key] ?: emptyList()
+        val log = dayLogs.firstOrNull { it.completed }
+        val dateStr = SimpleDateFormat("d MMMM yyyy", Locale("ru")).format(day.dateMs)
+
+        ModalBottomSheet(
+            onDismissRequest = { showSheet = false },
+            sheetState = sheetState
+        ) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    dateStr,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+
+                if (log != null) {
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(12.dp)) {
+                            Text(log.dayName, fontWeight = FontWeight.Medium)
+                            Text("RPE: ${log.rpe}")
+                            Text("Объём: ${log.volume.toInt()} у.е.")
+                            if (log.isDeload) {
+                                Text(
+                                    "Неделя разгрузки",
+                                    color = Color(0xFFF57F17),
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                            Text(
+                                "Время: ${
+                                    SimpleDateFormat("HH:mm", Locale.getDefault())
+                                        .format(java.util.Date(log.date))
+                                }",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
                     }
+                } else {
+                    Text(
+                        "Тренировки в этот день нет",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
+
+                Button(
+                    onClick = {
+                        showSheet = false
+                        showWeightDialog = true
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("⚖️ Записать вес") }
+
+                Text(
+                    "Дневник питания (КБЖУ) и заметки к дню — в следующем обновлении",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Spacer(Modifier.height(8.dp))
+            }
+        }
+    }
+
+    // ---- Диалог веса ----
+    if (showWeightDialog) {
+        var txt by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showWeightDialog = false },
+            title = { Text("Записать вес") },
+            text = {
+                OutlinedTextField(
+                    value = txt,
+                    onValueChange = { txt = it.filter { c -> c.isDigit() || c == '.' } },
+                    label = { Text("кг") },
+                    singleLine = true
+                )
             },
             confirmButton = {
-                TextButton(onClick = { selectedLog = null }) { Text("OK") }
+                TextButton(onClick = {
+                    txt.toDoubleOrNull()?.let { vm.addWeight(it) }
+                    showWeightDialog = false
+                }) { Text("OK") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showWeightDialog = false }) { Text("Отмена") }
             }
         )
     }
@@ -227,6 +318,10 @@ private fun LegendItem(color: Color, label: String, outlined: Boolean = false) {
                     else Modifier.background(color, CircleShape)
                 )
         )
-        Text(label, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(start = 4.dp))
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            modifier = Modifier.padding(start = 4.dp)
+        )
     }
 }
