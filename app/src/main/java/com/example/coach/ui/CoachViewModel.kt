@@ -203,7 +203,12 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun swapExercise(dayId: Long, oldName: String, newName: String) {
-        viewModelScope.launch { db.exercise().swapExercise(dayId, oldName, newName) }
+        viewModelScope.launch {
+            db.exercise().swapExercise(dayId, oldName, newName)
+            val profile = db.profile().get() ?: return@launch
+            val newWeight = ProgramGenerator.estimateStartingWeight(newName, profile)
+            db.exercise().updateWeight(newName, newWeight)
+        }
     }
 
     fun setExerciseWeight(name: String, kg: Double) {
@@ -298,13 +303,7 @@ object ProgramGenerator {
         )
     )
 
-    /**
-     * Какое оборудование нужно для упражнения.
-     * Пустой список = вес тела / без оборудования.
-     * Если хотя бы одного из списка нет — упражнение недоступно.
-     */
     private val requiredEquipment: Map<String, List<String>> = mapOf(
-        // Штанга
         "Приседания со штангой" to listOf("barbell"),
         "Жим лёжа" to listOf("barbell"),
         "Становая тяга" to listOf("barbell"),
@@ -312,7 +311,6 @@ object ProgramGenerator {
         "Жим стоя" to listOf("barbell"),
         "Тяга штанги в наклоне" to listOf("barbell"),
         "Тяга штанги к поясу" to listOf("barbell"),
-        // Гантели
         "Жим гантелей лёжа" to listOf("dumbbells"),
         "Жим гантелей на скамье" to listOf("dumbbells", "bench"),
         "Жим гантелей сидя" to listOf("dumbbells"),
@@ -324,7 +322,6 @@ object ProgramGenerator {
         "Шраги" to listOf("dumbbells"),
         "Подъём на носки" to listOf("dumbbells"),
         "Болгарский присед" to listOf("bench"),
-        // Тело
         "Подтягивания" to listOf("pullupBar"),
         "Отжимания на брусьях" to listOf("dipBar"),
         "Отжимания от скамьи" to listOf("bench"),
@@ -333,34 +330,27 @@ object ProgramGenerator {
         "Стена-сидение" to emptyList(),
         "Скручивания" to emptyList(),
         "Гиперэкстензия" to emptyList(),
-        // Тренажёры
         "Жим ногами" to listOf("legPress"),
         "Тяга верхнего блока" to listOf("latPulldown"),
         "Разгибания на трицепс" to listOf("cableMachine"),
         "Сгибания ног лёжа" to listOf("machines"),
-        // Гиря
         "Свинг гирей" to listOf("kettlebell"),
         "Гоблет-приседания" to listOf("kettlebell"),
         "Жим гири стоя" to listOf("kettlebell"),
         "Тяга гири к поясу" to listOf("kettlebell"),
         "Румынская с гирей" to listOf("kettlebell"),
-        // Резинки
         "Тяга резинки к груди" to listOf("resistanceBands"),
         "Разведение резинки" to listOf("resistanceBands"),
         "Приседания с резинкой" to listOf("resistanceBands"),
         "Жим резинки стоя" to listOf("resistanceBands"),
-        // TRX
         "Тяга TRX" to listOf("trx"),
         "Отжимания TRX" to listOf("trx"),
         "Планка TRX" to listOf("trx"),
-        // Канаты
         "Волны канатами" to listOf("battleRopes"),
         "Удары канатами" to listOf("battleRopes"),
-        // Плио
         "Запрыгивания на ящик" to listOf("plyoBox"),
         "Выпрыгивания" to emptyList(),
         "Бёрпи" to emptyList(),
-        // Блины
         "Приседания с блином" to listOf("weightPlates"),
         "Русский твист с блином" to listOf("weightPlates")
     )
@@ -482,13 +472,7 @@ object ProgramGenerator {
         return GeneratedProgram(days)
     }
 
-    /**
-     * Стартовый вес — консервативный.
-     * Минимум зависит от оборудования: штанга 20, гиря 8, блин 5,
-     * тренажёр 5, гантели 2, тело 0.
-     */
     fun estimateStartingWeight(name: String, p: ProfileEntity): Double {
-        // Упражнения на время — без веса
         if (ExerciseLibrary.isTimeBased(name)) return 0.0
 
         val ratio = when {
@@ -531,7 +515,6 @@ object ProgramGenerator {
         val raw = p.weightKg * ratio * genderMult * levelMult
         val rounded = kotlin.math.round(raw * 2) / 2.0
 
-        // Минимум по основному оборудованию упражнения
         val req = requiredEquipment[name] ?: emptyList()
         val minWeight = when {
             "barbell" in req -> 20.0
