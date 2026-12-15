@@ -1,6 +1,5 @@
 package com.example.coach.ui.screens
 
-import android.graphics.BitmapFactory
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
@@ -33,15 +32,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.coach.data.db.MeasurementEntity
 import com.example.coach.data.db.ProfileEntity
 import com.example.coach.ui.CoachViewModel
+import com.example.coach.util.PhotoStorage
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -67,6 +65,17 @@ fun ProgressScreen(vm: CoachViewModel, profile: ProfileEntity) {
         cal.set(Calendar.SECOND, 0); cal.set(Calendar.MILLISECOND, 0)
         val todayStart = cal.timeInMillis
         todayWeight = weights.firstOrNull { it.date >= todayStart }?.weightKg
+    }
+
+    if (showMeasurements) {
+        MeasurementScreen(
+            onBack = { showMeasurements = false },
+            onSave = { m ->
+                vm.addMeasurement(m)
+                showMeasurements = false
+            }
+        )
+        return
     }
 
     Column(
@@ -160,9 +169,7 @@ fun ProgressScreen(vm: CoachViewModel, profile: ProfileEntity) {
                             )
                         }
                         m.photoPath?.let { path ->
-                            val bmp = remember(path) {
-                                runCatching { BitmapFactory.decodeFile(path) }.getOrNull()
-                            }
+                            val bmp = remember(path) { PhotoStorage.decodeSampledBitmap(path, 800) }
                             bmp?.let {
                                 Image(
                                     bitmap = it.asImageBitmap(),
@@ -214,13 +221,6 @@ fun ProgressScreen(vm: CoachViewModel, profile: ProfileEntity) {
             }
         )
     }
-
-    if (showMeasurements) {
-        MeasurementDialog(onDismiss = { showMeasurements = false }) { m ->
-            vm.addMeasurement(m)
-            showMeasurements = false
-        }
-    }
 }
 
 @Composable
@@ -238,78 +238,6 @@ private fun StatCell(title: String, value: String, modifier: Modifier = Modifier
             overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center
         )
     }
-}
-
-@Composable
-fun MeasurementDialog(onDismiss: () -> Unit, onSave: (MeasurementEntity) -> Unit) {
-    var chest by remember { mutableStateOf("") }
-    var waist by remember { mutableStateOf("") }
-    var hip by remember { mutableStateOf("") }
-    var leftArm by remember { mutableStateOf("") }
-    var rightArm by remember { mutableStateOf("") }
-    var leftForearm by remember { mutableStateOf("") }
-    var rightForearm by remember { mutableStateOf("") }
-    var leftThigh by remember { mutableStateOf("") }
-    var rightThigh by remember { mutableStateOf("") }
-    var photoPath by remember { mutableStateOf<String?>(null) }
-    val ctx = LocalContext.current
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Новый замер") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                OutlinedTextField(chest, { chest = it }, label = { Text("Грудь, см") }, singleLine = true)
-                OutlinedTextField(waist, { waist = it }, label = { Text("Талия, см") }, singleLine = true)
-                OutlinedTextField(hip, { hip = it }, label = { Text("Бёдра (обхват), см") }, singleLine = true)
-
-                Text("Бицепс (обхват)", fontWeight = FontWeight.Medium)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedTextField(leftArm, { leftArm = it }, label = { Text("Лев.") }, singleLine = true, modifier = Modifier.weight(1f))
-                    OutlinedTextField(rightArm, { rightArm = it }, label = { Text("Прав.") }, singleLine = true, modifier = Modifier.weight(1f))
-                }
-
-                Text("Предплечье", fontWeight = FontWeight.Medium)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedTextField(leftForearm, { leftForearm = it }, label = { Text("Лев.") }, singleLine = true, modifier = Modifier.weight(1f))
-                    OutlinedTextField(rightForearm, { rightForearm = it }, label = { Text("Прав.") }, singleLine = true, modifier = Modifier.weight(1f))
-                }
-
-                Text("Бедро", fontWeight = FontWeight.Medium)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedTextField(leftThigh, { leftThigh = it }, label = { Text("Лев.") }, singleLine = true, modifier = Modifier.weight(1f))
-                    OutlinedTextField(rightThigh, { rightThigh = it }, label = { Text("Прав.") }, singleLine = true, modifier = Modifier.weight(1f))
-                }
-
-                OutlinedButton(onClick = {
-                    val f = java.io.File(ctx.filesDir, "photo_${System.currentTimeMillis()}.jpg")
-                    photoPath = f.absolutePath
-                }) {
-                    Text(if (photoPath == null) "Добавить фото" else "Фото добавлено")
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                onSave(
-                    MeasurementEntity(
-                        date = System.currentTimeMillis(),
-                        chestCm = chest.toDoubleOrNull(),
-                        waistCm = waist.toDoubleOrNull(),
-                        hipCm = hip.toDoubleOrNull(),
-                        leftArmCm = leftArm.toDoubleOrNull(),
-                        rightArmCm = rightArm.toDoubleOrNull(),
-                        leftForearmCm = leftForearm.toDoubleOrNull(),
-                        rightForearmCm = rightForearm.toDoubleOrNull(),
-                        leftThighCm = leftThigh.toDoubleOrNull(),
-                        rightThighCm = rightThigh.toDoubleOrNull(),
-                        photoPath = photoPath
-                    )
-                )
-            }) { Text("Сохранить") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } }
-    )
 }
 
 @Composable
