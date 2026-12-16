@@ -20,7 +20,10 @@ import com.example.coach.domain.Phase
 import com.example.coach.domain.TdeeEngine
 import com.example.coach.widget.TrainerWidget
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
@@ -43,14 +46,27 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val achievements = db.achievement().flowAll()
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
-
-    // НОВОЕ: все подходы для статистики и карты мышц
     val setLogs = db.setLog().flowAll()
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val currentDays = program.flatMapLatest { p ->
         if (p == null) flowOf(emptyList()) else db.day().flowFor(p.id)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    // ---- Итоги последней тренировки ----
+    private val _lastWorkoutSummary = MutableStateFlow<WorkoutSummary?>(null)
+    val lastWorkoutSummary = _lastWorkoutSummary.asStateFlow()
+
+    fun clearLastWorkoutSummary() {
+        _lastWorkoutSummary.value = null
+    }
+
+    // ---- Нагрузка по мышцам за последние 7 дней (для профиля) ----
+    val weekMuscleLoad = combine(logs, setLogs) { logsNow, setsNow ->
+        val weekAgo = System.currentTimeMillis() - 7L * 24 * 3600 * 1000
+        val ids = logsNow.filter { it.date > weekAgo && it.completed }.map { it.id }.toSet()
+        muscleLoadFromSets(setsNow.filter { it.entryId in ids })
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
 
     fun exercisesFor(dayId: Long): Flow<List<ExerciseEntity>> =
         db.exercise().flowFor(dayId)
@@ -113,6 +129,16 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
                 .let { if (it.isEmpty()) 7 else it.average().toInt() }
             val prog = db.program().latest()
 
+            // --- Previous PR до сохранения ---
+            val prevPRs = mutableMapOf<String, Double>()
+            setLogs.map { it.exerciseName }.distinct().forEach { name ->
+                val hist = db.setLog().forExercise(name)
+                val isTime = ExerciseLibrary.isTimeBased(name)
+                val best = if (isTime) hist.maxOfOrNull { it.reps.toDouble() } ?: 0.0
+                else hist.maxOfOrNull { it.weightKg } ?: 0.0
+                prevPRs[name] = best
+            }
+
             val entryId = db.log().insert(
                 LogEntity(
                     date = System.currentTimeMillis(), dayName = dayName,
@@ -121,6 +147,16 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
                 )
             )
             db.setLog().insertAll(setLogs.map { it.copy(entryId = entryId) })
+
+            // --- Новые PR ---
+            val newPRs = mutableListOf<Pair<String, Double>>()
+            setLogs.groupBy { it.exerciseName }.forEach { (name, exSets) ->
+                val isTime = ExerciseLibrary.isTimeBased(name)
+                val best = if (isTime) exSets.maxOfOrNull { it.reps.toDouble() } ?: 0.0
+                else exSets.maxOfOrNull { it.weightKg } ?: 0.0
+                val prev = prevPRs[name] ?: 0.0
+                if (best > prev && best > 0.0) newPRs += name to best
+            }
 
             val profileNow = db.profile().get() ?: return@launch
             setLogs.groupBy { it.exerciseName }.forEach { (name, logsForEx) ->
@@ -156,6 +192,16 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
                     db.program().advance(progAfter.id, nextWeek, nextPhase.name)
                 }
             }
+
+            // --- Сохраняем итоги ---
+            _lastWorkoutSummary.value = WorkoutSummary(
+                dayName = dayName,
+                volume = vol,
+                rpe = avgRpe,
+                streak = newStreak,
+                newPRs = newPRs,
+                muscleLoad = muscleLoadFromSets(setLogs)
+            )
 
             runCatching { TrainerWidget().updateAll(getApplication()) }
         }
@@ -240,25 +286,68 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
 
     // ============================ СТАТИСТИКА ============================
 
-    /**
-     * Личные рекорды по упражнениям.
-     * Для силовых — максимальный вес, для упражнений на время — максимальное время (сек).
-     */
     fun personalRecords(): Map<String, Double> {
         val all = setLogs.value
         val result = mutableMapOf<String, Double>()
         all.groupBy { it.exerciseName }.forEach { (name, sets) ->
             val isTime = ExerciseLibrary.isTimeBased(name)
-            val best = if (isTime) {
-                sets.maxOfOrNull { it.reps.toDouble() } ?: 0.0
-            } else {
-                sets.maxOfOrNull { it.weightKg } ?: 0.0
-            }
+            val best = if (isTime) sets.maxOfOrNull { it.reps.toDouble() } ?: 0.0
+            else sets.maxOfOrNull { it.weightKg } ?: 0.0
             if (best > 0.0) result[name] = best
         }
         return result
     }
+
+    /**
+     * Считает нагрузку по группам мышц из списка подходов.
+     * Ключ — название группы (как в MuscleGroups), значение — суммарный объём.
+     */
+    fun muscleLoadFromSets(sets: List<SetLogEntity>): Map<String, Float> {
+        val result = mutableMapOf<String, Float>()
+        sets.groupBy { it.exerciseName }.forEach { (name, exSets) ->
+            val info = ExerciseLibrary.info(name) ?: return@forEach
+            val vol = exSets.sumOf { it.sets * it.reps * it.weightKg }
+                .toFloat()
+                .let { if (it > 0f) it else exSets.size.toFloat() * 10f }
+            info.primaryMuscles.forEach { muscle ->
+                val key = mapMuscleToGroup(muscle.lowercase())
+                if (key != null) {
+                    result[key] = (result[key] ?: 0f) + vol
+                }
+            }
+        }
+        return result
+    }
+
+    private fun mapMuscleToGroup(m: String): String? = when {
+        m.contains("бицепс бедра") -> "бицепс бедра"
+        m.contains("грудь") -> "грудь"
+        m.contains("спин") || m.contains("поясниц") || m.contains("трапец") -> "спина"
+        m.contains("плеч") || m.contains("дельт") -> "плечи"
+        m.contains("бицепс") -> "бицепс"
+        m.contains("трицепс") -> "трицепс"
+        m.contains("пресс") || m.contains("косые") -> "пресс"
+        m.contains("квадрицепс") -> "квадрицепс"
+        m.contains("ягодиц") -> "ягодицы"
+        m.contains("голен") -> "голень"
+        m.contains("кор") -> "кор"
+        m.contains("предплеч") -> "предплечье"
+        else -> null
+    }
 }
+
+// ==================================================================
+// WorkoutSummary — итоги тренировки (для диалога после сохранения)
+// ==================================================================
+
+data class WorkoutSummary(
+    val dayName: String,
+    val volume: Double,
+    val rpe: Int,
+    val streak: Int,
+    val newPRs: List<Pair<String, Double>>,
+    val muscleLoad: Map<String, Float>
+)
 
 // ==================================================================
 // ProgramGenerator — учитывает 23 флага оборудования + травмы.
