@@ -67,6 +67,9 @@ interface SetLogDao {
     suspend fun forExercise(name: String): List<SetLogEntity>
     @Insert suspend fun insertAll(list: List<SetLogEntity>)
     @Query("SELECT DISTINCT exerciseName FROM set_log") suspend fun allExercises(): List<String>
+
+    @Query("SELECT * FROM set_log ORDER BY id ASC")
+    fun flowAll(): Flow<List<SetLogEntity>>
 }
 
 @Dao
@@ -83,6 +86,7 @@ interface WeightLogDao {
     @Query("DELETE FROM weight_log WHERE id = :id")
     suspend fun deleteById(id: Long)
 }
+
 @Dao
 interface MeasurementDao {
     @Query("SELECT * FROM measurement ORDER BY date DESC")
