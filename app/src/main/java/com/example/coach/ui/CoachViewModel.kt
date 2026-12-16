@@ -44,6 +44,10 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
     val achievements = db.achievement().flowAll()
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    // НОВОЕ: все подходы для статистики и карты мышц
+    val setLogs = db.setLog().flowAll()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
     val currentDays = program.flatMapLatest { p ->
         if (p == null) flowOf(emptyList()) else db.day().flowFor(p.id)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -232,6 +236,27 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
         "STRENGTH" -> (tdee * 1.05).toInt()
         "HYPERTROPHY" -> (tdee * 1.10).toInt()
         else -> (tdee * 0.80).toInt()
+    }
+
+    // ============================ СТАТИСТИКА ============================
+
+    /**
+     * Личные рекорды по упражнениям.
+     * Для силовых — максимальный вес, для упражнений на время — максимальное время (сек).
+     */
+    fun personalRecords(): Map<String, Double> {
+        val all = setLogs.value
+        val result = mutableMapOf<String, Double>()
+        all.groupBy { it.exerciseName }.forEach { (name, sets) ->
+            val isTime = ExerciseLibrary.isTimeBased(name)
+            val best = if (isTime) {
+                sets.maxOfOrNull { it.reps.toDouble() } ?: 0.0
+            } else {
+                sets.maxOfOrNull { it.weightKg } ?: 0.0
+            }
+            if (best > 0.0) result[name] = best
+        }
+        return result
     }
 }
 
