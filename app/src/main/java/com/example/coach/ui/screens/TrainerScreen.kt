@@ -59,6 +59,7 @@ fun TrainerScreen(vm: CoachViewModel, profile: ProfileEntity) {
     val program by vm.program.collectAsStateWithLifecycle()
     val days by vm.currentDays.collectAsStateWithLifecycle()
     val logs by vm.logs.collectAsStateWithLifecycle()
+    val summary by vm.lastWorkoutSummary.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     var remaining by remember { mutableIntStateOf(0) }
@@ -230,6 +231,14 @@ fun TrainerScreen(vm: CoachViewModel, profile: ProfileEntity) {
                 swapTarget = null
             }
         )
+    }
+
+    // --- Диалог итогов тренировки ---
+    val s = summary
+    if (s != null) {
+        WorkoutSummaryDialog(summary = s, onDismiss = {
+            vm.clearLastWorkoutSummary()
+        })
     }
 }
 
