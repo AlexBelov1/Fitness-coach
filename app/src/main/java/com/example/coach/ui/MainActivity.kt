@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Timeline
@@ -52,6 +53,7 @@ import com.example.coach.ui.screens.ExerciseLibraryScreen
 import com.example.coach.ui.screens.MoreScreen
 import com.example.coach.ui.screens.NutritionScreen
 import com.example.coach.ui.screens.OnboardingScreen
+import com.example.coach.ui.screens.ProfileScreen
 import com.example.coach.ui.screens.ProgressScreen
 import com.example.coach.ui.screens.TrainerScreen
 import kotlinx.coroutines.launch
@@ -104,6 +106,7 @@ fun AppShell(vm: CoachViewModel, profile: ProfileEntity) {
             DrawerItem("Питание", Icons.Default.Restaurant),
             DrawerItem("Календарь", Icons.Default.DateRange),
             DrawerItem("Библиотека", Icons.Default.MenuBook),
+            DrawerItem("Профиль", Icons.Default.Person),
             DrawerItem("Ещё", Icons.Default.Settings)
         )
     }
@@ -153,6 +156,7 @@ fun AppShell(vm: CoachViewModel, profile: ProfileEntity) {
                     2 -> NutritionScreen(vm, profile)
                     3 -> CalendarScreen(vm)
                     4 -> ExerciseLibraryScreen()
+                    5 -> ProfileScreen(vm)
                     else -> MoreScreen(vm, profile)
                 }
             }
