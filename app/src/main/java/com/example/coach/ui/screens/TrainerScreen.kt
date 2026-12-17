@@ -303,6 +303,7 @@ fun ExerciseCard(
 @Composable
 fun SwapDialog(
     exercise: ExerciseEntity,
+    originalName: String?,
     onDismiss: () -> Unit,
     onSwap: (String) -> Unit
 ) {
@@ -318,11 +319,23 @@ fun SwapDialog(
                 Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
+                if (originalName != null && originalName != exercise.name) {
+                    Text(
+                        "Исходное упражнение: $originalName",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    OutlinedButton(
+                        onClick = { onSwap(originalName) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("↩ Вернуть исходное") }
+                }
+
                 if (alts.isEmpty()) {
                     Text("Нет альтернатив в библиотеке для этого упражнения.")
                 } else {
                     Text(
-                        "Выбери замену на сегодня (в программе сохранится новое):",
+                        "Выбери замену на сегодня:",
                         style = MaterialTheme.typography.bodySmall
                     )
                     alts.forEach { alt ->
@@ -339,7 +352,6 @@ fun SwapDialog(
         }
     )
 }
-
 @Composable
 fun LogDialog(
     dayName: String,
