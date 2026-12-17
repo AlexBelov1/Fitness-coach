@@ -161,3 +161,8 @@ private fun EquipmentToggle(label: String, checked: Boolean, onChange: (Boolean)
         Text(label)
     }
 }
+Text(
+    "Exercise data by RepDB (repdb.co)",
+    style = MaterialTheme.typography.bodySmall,
+    color = MaterialTheme.colorScheme.primary
+)
