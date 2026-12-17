@@ -13,7 +13,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ExerciseEntity::class, LogEntity::class, SetLogEntity::class,
         WeightLogEntity::class, MeasurementEntity::class, AchievementEntity::class
     ],
-    version = 7,
+    version = 8,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -77,37 +77,33 @@ abstract class AppDatabase : RoomDatabase() {
 
         private val MIGRATION_6_7 = object : Migration(6, 7) {
             override fun migrate(db: SupportSQLiteDatabase) {
-                // Переименовываем старые флаги в новые (Room не умеет rename колонок в ALTER)
-                // Вместо переименования — добавляем новые и копируем значения.
-                // Старые hasMachines / hasBarbell / hasDumbbells / hasPullupBar остаются,
-                // но мы их больше не используем — новые флаги точнее.
-
-                // Свободные веса
                 db.execSQL("ALTER TABLE profile ADD COLUMN hasWeightPlates INTEGER NOT NULL DEFAULT 1")
                 db.execSQL("ALTER TABLE profile ADD COLUMN hasEzBar INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE profile ADD COLUMN hasSquatRack INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE profile ADD COLUMN hasDipBar INTEGER NOT NULL DEFAULT 0")
-
-                // Тренажёры
                 db.execSQL("ALTER TABLE profile ADD COLUMN hasCableMachine INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE profile ADD COLUMN hasLatPulldown INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE profile ADD COLUMN hasLegPress INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE profile ADD COLUMN hasSmithMachine INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE profile ADD COLUMN hasHackSquat INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE profile ADD COLUMN hasCardioMachine INTEGER NOT NULL DEFAULT 0")
-
-                // Функциональный инвентарь
                 db.execSQL("ALTER TABLE profile ADD COLUMN hasFoamRoller INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE profile ADD COLUMN hasMedicineBall INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE profile ADD COLUMN hasBattleRopes INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE profile ADD COLUMN hasPlyoBox INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE profile ADD COLUMN hasWeightVest INTEGER NOT NULL DEFAULT 0")
-
-                // Переносим значения старых флагов в новые (если были отмечены)
                 db.execSQL("UPDATE profile SET hasCableMachine = 1 WHERE hasMachines = 1")
                 db.execSQL("UPDATE profile SET hasLatPulldown = 1 WHERE hasMachines = 1")
                 db.execSQL("UPDATE profile SET hasLegPress = 1 WHERE hasMachines = 1")
                 db.execSQL("UPDATE profile SET hasBench = 1 WHERE hasDumbbells = 1")
+            }
+        }
+
+        private val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE profile ADD COLUMN questionnaireCompleted INTEGER NOT NULL DEFAULT 0")
+                // Если анкета уже была заполнена (onboarded = 1), считаем её завершённой
+                db.execSQL("UPDATE profile SET questionnaireCompleted = 1 WHERE onboarded = 1")
             }
         }
 
@@ -117,7 +113,7 @@ abstract class AppDatabase : RoomDatabase() {
             )
                 .addMigrations(
                     MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4,
-                    MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7
+                    MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8
                 )
                 .fallbackToDestructiveMigration()
                 .build()
