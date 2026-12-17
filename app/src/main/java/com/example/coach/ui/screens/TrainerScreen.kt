@@ -309,4 +309,222 @@ fun ExerciseCard(
     }
 }
 
-// === Всё остальное из TrainerScreen (SwapDialog, LogDialog, SmallField) — БЕЗ ИЗМЕНЕНИЙ ===
+@Composable
+fun SwapDialog(
+    exercise: ExerciseEntity,
+    originalName: String?,
+    onDismiss: () -> Unit,
+    onSwap: (String) -> Unit
+) {
+    val alts = remember(exercise.name) {
+        ExerciseLibrary.alternatives(exercise.name).filter { it != exercise.name }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Заменить: ${exercise.name}") },
+        text = {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                if (originalName != null && originalName != exercise.name) {
+                    Text(
+                        "Исходное упражнение: $originalName",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    OutlinedButton(
+                        onClick = { onSwap(originalName) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("↩ Вернуть исходное") }
+                }
+
+                if (alts.isEmpty()) {
+                    Text("Нет альтернатив в библиотеке для этого упражнения.")
+                } else {
+                    Text(
+                        "Выбери замену на сегодня:",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    alts.forEach { alt ->
+                        OutlinedButton(
+                            onClick = { onSwap(alt) },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text(alt) }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Отмена") }
+        }
+    )
+}
+
+@Composable
+fun LogDialog(
+    dayName: String,
+    exercises: List<ExerciseEntity>,
+    onDismiss: () -> Unit,
+    onConfirm: (List<SetLogEntity>, Boolean) -> Unit
+) {
+    class ApproachState(
+        val weight: MutableState<String>,
+        val reps: MutableState<String>,
+        val done: MutableState<Boolean>
+    )
+    class ExerciseState(
+        val ex: ExerciseEntity,
+        val isTime: Boolean,
+        val approaches: List<ApproachState>,
+        val rpe: MutableState<Float>,
+        val done: MutableState<Boolean>
+    )
+
+    val states = remember(dayName) {
+        exercises.map { ex ->
+            val isTime = ExerciseLibrary.isTimeBased(ex.name)
+            val initW = ex.currentWeightKg.toString()
+            val initR = if (isTime) "60" else ((ex.repsLow + ex.repsHigh) / 2).toString()
+            ExerciseState(
+                ex = ex,
+                isTime = isTime,
+                approaches = List(ex.sets) {
+                    ApproachState(
+                        weight = mutableStateOf(initW),
+                        reps = mutableStateOf(initR),
+                        done = mutableStateOf(true)
+                    )
+                },
+                rpe = mutableStateOf(7f),
+                done = mutableStateOf(true)
+            )
+        }
+    }
+    var completedAll by remember { mutableStateOf(true) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Тренировка: $dayName") },
+        text = {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                states.forEach { state ->
+                    Card {
+                        Column(
+                            Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(
+                                    checked = state.done.value,
+                                    onCheckedChange = { state.done.value = it }
+                                )
+                                Text(
+                                    state.ex.name,
+                                    fontWeight = FontWeight.Medium,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            Text(
+                                "Цель: ${state.ex.sets} × ${state.ex.repsLow}-${state.ex.repsHigh}${if (state.isTime) " сек" else ""}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            state.approaches.forEachIndexed { i, a ->
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Checkbox(
+                                        checked = a.done.value,
+                                        onCheckedChange = { a.done.value = it }
+                                    )
+                                    Text(
+                                        "${i + 1}.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        modifier = Modifier.width(20.dp)
+                                    )
+                                    if (!state.isTime) {
+                                        SmallField("кг", a.weight.value, Modifier.weight(1f)) {
+                                            a.weight.value = it.filter { c -> c.isDigit() || c == '.' }
+                                        }
+                                        Text("×", style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    SmallField(
+                                        if (state.isTime) "сек" else "повт",
+                                        a.reps.value,
+                                        Modifier.weight(1f)
+                                    ) {
+                                        a.reps.value = it.filter { c -> c.isDigit() }
+                                    }
+                                }
+                            }
+                            Text(
+                                "RPE: ${state.rpe.value.toInt()}",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                            Slider(
+                                value = state.rpe.value,
+                                onValueChange = { state.rpe.value = it },
+                                valueRange = 1f..10f,
+                                steps = 8
+                            )
+                        }
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(completedAll, { completedAll = it })
+                    Text("Выполнено полностью")
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val setLogs = mutableListOf<SetLogEntity>()
+                states.forEach { state ->
+                    if (!state.done.value) return@forEach
+                    val rpe = state.rpe.value.toInt()
+                    state.approaches.forEach { a ->
+                        if (a.done.value) {
+                            val w = a.weight.value.toDoubleOrNull() ?: 0.0
+                            val r = a.reps.value.toIntOrNull() ?: 0
+                            setLogs += SetLogEntity(
+                                entryId = 0,
+                                exerciseName = state.ex.name,
+                                sets = 1,
+                                reps = r,
+                                weightKg = w,
+                                rpe = rpe
+                            )
+                        }
+                    }
+                }
+                onConfirm(setLogs, completedAll)
+            }) { Text("Сохранить") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Отмена") }
+        }
+    )
+}
+
+@Composable
+fun SmallField(
+    label: String,
+    value: String,
+    modifier: Modifier,
+    onChange: (String) -> Unit
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onChange,
+        label = { Text(label, style = MaterialTheme.typography.bodySmall) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        modifier = modifier
+    )
+}
