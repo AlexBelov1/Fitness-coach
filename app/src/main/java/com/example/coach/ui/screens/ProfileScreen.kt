@@ -3,18 +3,23 @@ package com.example.coach.ui.screens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -38,6 +43,17 @@ fun ProfileScreen(vm: CoachViewModel) {
     val p = profile ?: return
     val dateFmt = remember { SimpleDateFormat("dd.MM.yy", Locale.getDefault()) }
 
+    var showEditQuestionnaire by remember { mutableStateOf(false) }
+    if (showEditQuestionnaire) {
+        OnboardingScreen(
+            vm = vm,
+            existing = p,
+            editMode = true,
+            onDone = { showEditQuestionnaire = false }
+        )
+        return
+    }
+
     val prs = remember(setLogs) {
         val result = mutableMapOf<String, Double>()
         setLogs.groupBy { it.exerciseName }.forEach { (name, sets) ->
@@ -59,6 +75,12 @@ fun ProfileScreen(vm: CoachViewModel) {
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Text("Профиль", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+
+        // --- Кнопка редактирования анкеты ---
+        Button(
+            onClick = { showEditQuestionnaire = true },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("📝 Редактировать анкету") }
 
         // --- Основные данные ---
         Card(Modifier.fillMaxWidth()) {
@@ -152,13 +174,6 @@ fun ProfileScreen(vm: CoachViewModel) {
             }
         }
 
-        Spacer24()
+        Spacer(Modifier.height(24.dp))
     }
-}
-
-@Composable
-private fun Spacer24() {
-    androidx.compose.foundation.layout.Spacer(
-        Modifier.height(24.dp)
-    )
 }
