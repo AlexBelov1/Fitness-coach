@@ -221,10 +221,11 @@ fun TrainerScreen(vm: CoachViewModel, profile: ProfileEntity) {
         }
     }
 
-    val swap = swapTarget
+        val swap = swapTarget
     if (swap != null) {
         SwapDialog(
             exercise = swap,
+            originalName = null,   // можно хранить исходное имя в состоянии
             onDismiss = { swapTarget = null },
             onSwap = { newName ->
                 vm.swapExercise(today.id, swap.name, newName)
