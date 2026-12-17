@@ -24,6 +24,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -41,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.coach.data.ExerciseLibrary
 import com.example.coach.data.db.LogEntity
 import com.example.coach.ui.CoachViewModel
 import java.text.SimpleDateFormat
@@ -58,10 +60,14 @@ private data class DayInfo(
 @Composable
 fun CalendarScreen(vm: CoachViewModel) {
     val logs by vm.logs.collectAsStateWithLifecycle()
+    val program by vm.program.collectAsStateWithLifecycle()
+    val days by vm.currentDays.collectAsStateWithLifecycle()
+
     var monthOffset by remember { mutableIntStateOf(0) }
     var selectedDay by remember { mutableStateOf<DayInfo?>(null) }
     var showSheet by remember { mutableStateOf(false) }
     var showWeightDialog by remember { mutableStateOf(false) }
+    var showPastWorkoutDialog by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState()
 
     val cal = remember(monthOffset) {
@@ -194,12 +200,6 @@ fun CalendarScreen(vm: CoachViewModel) {
                 if (monthLogs.isNotEmpty()) {
                     Text("Средний RPE: ${"%.1f".format(monthLogs.map { it.rpe }.average())}")
                     Text("Суммарный объём: ${monthLogs.sumOf { it.volume }.toInt()} у.е.")
-                } else {
-                    Text(
-                        "Нет тренировок в этом месяце",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
                 }
             }
         }
@@ -243,13 +243,6 @@ fun CalendarScreen(vm: CoachViewModel) {
                                     fontWeight = FontWeight.Medium
                                 )
                             }
-                            Text(
-                                "Время: ${
-                                    SimpleDateFormat("HH:mm", Locale.getDefault())
-                                        .format(java.util.Date(log.date))
-                                }",
-                                style = MaterialTheme.typography.bodySmall
-                            )
                         }
                     }
                 } else {
@@ -263,16 +256,18 @@ fun CalendarScreen(vm: CoachViewModel) {
                 Button(
                     onClick = {
                         showSheet = false
+                        showPastWorkoutDialog = true
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("📝 Записать тренировку в этот день") }
+
+                OutlinedButton(
+                    onClick = {
+                        showSheet = false
                         showWeightDialog = true
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) { Text("⚖️ Записать вес") }
-
-                Text(
-                    "Дневник питания (КБЖУ) и заметки к дню — в следующем обновлении",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
 
                 Spacer(Modifier.height(8.dp))
             }
@@ -303,6 +298,84 @@ fun CalendarScreen(vm: CoachViewModel) {
                 TextButton(onClick = { showWeightDialog = false }) { Text("Отмена") }
             }
         )
+    }
+
+    // ---- Диалог записи тренировки в прошедший день ----
+    if (showPastWorkoutDialog && selectedDay != null && days.isNotEmpty()) {
+        val day = selectedDay!!
+        val dayDateMs = day.dateMs
+        // Берём первый день программы для примера (можно дать выбор)
+        val todayWorkoutDay = days.firstOrNull()
+        if (todayWorkoutDay != null) {
+            var weight by remember { mutableStateOf("") }
+            var reps by remember { mutableStateOf("8") }
+            var sets by remember { mutableStateOf("3") }
+            var rpe by remember { mutableStateOf(7) }
+            var selectedExercise by remember { mutableStateOf(todayWorkoutDay.name) }
+
+            AlertDialog(
+                onDismissRequest = { showPastWorkoutDialog = false },
+                title = { Text("Записать тренировку на ${SimpleDateFormat("d MMM", Locale("ru")).format(dayDateMs)}") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("День: ${todayWorkoutDay.name}", fontWeight = FontWeight.Medium)
+                        OutlinedTextField(
+                            value = weight,
+                            onValueChange = { weight = it.filter { c -> c.isDigit() || c == '.' } },
+                            label = { Text("Вес, кг") },
+                            singleLine = true
+                        )
+                        OutlinedTextField(
+                            value = sets,
+                            onValueChange = { sets = it.filter { c -> c.isDigit() } },
+                            label = { Text("Подходы") },
+                            singleLine = true
+                        )
+                        OutlinedTextField(
+                            value = reps,
+                            onValueChange = { reps = it.filter { c -> c.isDigit() } },
+                            label = { Text("Повторы") },
+                            singleLine = true
+                        )
+                        Text("RPE: $rpe")
+                        androidx.compose.material3.Slider(
+                            value = rpe.toFloat(),
+                            onValueChange = { rpe = it.toInt() },
+                            valueRange = 1f..10f,
+                            steps = 8
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val w = weight.toDoubleOrNull() ?: 0.0
+                        val r = reps.toIntOrNull() ?: 8
+                        val s = sets.toIntOrNull() ?: 3
+                        val setLogs = listOf(
+                            com.example.coach.data.db.SetLogEntity(
+                                entryId = 0,
+                                exerciseName = todayWorkoutDay.name,
+                                sets = s,
+                                reps = r,
+                                weightKg = w,
+                                rpe = rpe
+                            )
+                        )
+                        vm.logWorkoutPast(
+                            dateMs = dayDateMs,
+                            dayName = todayWorkoutDay.name,
+                            completed = true,
+                            exercises = emptyList(),
+                            setLogs = setLogs
+                        )
+                        showPastWorkoutDialog = false
+                    }) { Text("Сохранить") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showPastWorkoutDialog = false }) { Text("Отмена") }
+                }
+            )
+        }
     }
 }
 
