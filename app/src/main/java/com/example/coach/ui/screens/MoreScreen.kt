@@ -41,6 +41,7 @@ import com.example.coach.data.db.ProfileEntity
 import com.example.coach.domain.AchievementEngine
 import com.example.coach.service.ReminderScheduler
 import com.example.coach.ui.CoachViewModel
+import com.example.coach.ui.components.EquipmentIcon
 import com.example.coach.widget.TrainerWidgetReceiver
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -62,14 +63,12 @@ fun MoreScreen(vm: CoachViewModel, profile: ProfileEntity) {
     var squatRack by remember { mutableStateOf(profile.hasSquatRack) }
     var pullupBar by remember { mutableStateOf(profile.hasPullupBar) }
     var dipBar by remember { mutableStateOf(profile.hasDipBar) }
-
     var cableMachine by remember { mutableStateOf(profile.hasCableMachine) }
     var latPulldown by remember { mutableStateOf(profile.hasLatPulldown) }
     var legPress by remember { mutableStateOf(profile.hasLegPress) }
     var smithMachine by remember { mutableStateOf(profile.hasSmithMachine) }
     var hackSquat by remember { mutableStateOf(profile.hasHackSquat) }
     var cardioMachine by remember { mutableStateOf(profile.hasCardioMachine) }
-
     var bands by remember { mutableStateOf(profile.hasResistanceBands) }
     var mat by remember { mutableStateOf(profile.hasMat) }
     var foamRoller by remember { mutableStateOf(profile.hasFoamRoller) }
@@ -78,12 +77,10 @@ fun MoreScreen(vm: CoachViewModel, profile: ProfileEntity) {
     var plyoBox by remember { mutableStateOf(profile.hasPlyoBox) }
     var weightVest by remember { mutableStateOf(profile.hasWeightVest) }
     var trx by remember { mutableStateOf(profile.hasTrx) }
-
     var knee by remember { mutableStateOf(profile.injuryKnee) }
     var shoulder by remember { mutableStateOf(profile.injuryShoulder) }
     var back by remember { mutableStateOf(profile.injuryBack) }
     var elbow by remember { mutableStateOf(profile.injuryElbow) }
-
     var showWidgetHelp by remember { mutableStateOf(false) }
 
     fun buildUpdated(): ProfileEntity = profile.copy(
@@ -104,65 +101,174 @@ fun MoreScreen(vm: CoachViewModel, profile: ProfileEntity) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // ... (секция виджета, достижений — без изменений) ...
+        Text("Виджет", style = MaterialTheme.typography.headlineSmall)
+        Text(
+            "Виджет показывает следующую тренировку и стрик прямо на главном экране.",
+            style = MaterialTheme.typography.bodySmall
+        )
+        Button(
+            onClick = {
+                val mgr = AppWidgetManager.getInstance(ctx)
+                if (Build.VERSION.SDK_INT >= 26 && mgr.isRequestPinAppWidgetSupported) {
+                    val provider = ComponentName(ctx, TrainerWidgetReceiver::class.java)
+                    val success = PendingIntent.getBroadcast(
+                        ctx, 0, Intent().setAction("WIDGET_PINNED"),
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+                    @Suppress("DEPRECATION")
+                    mgr.requestPinAppWidget(provider, null, success)
+                } else {
+                    showWidgetHelp = true
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Добавить виджет на главный экран") }
+        OutlinedButton({ showWidgetHelp = true }, Modifier.fillMaxWidth()) { Text("Как добавить вручную") }
+
+        Spacer(Modifier.height(20.dp))
+
+        Text("Достижения", style = MaterialTheme.typography.headlineSmall)
+        AchievementEngine.all.forEach { a ->
+            val isUnlocked = a.code in unlocked
+            Card(Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(12.dp)) {
+                    Text(if (isUnlocked) "🏆" else "🔒", style = MaterialTheme.typography.titleLarge)
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text(a.title, fontWeight = FontWeight.Medium)
+                        Text(a.description, style = MaterialTheme.typography.bodySmall)
+                        if (isUnlocked) {
+                            achievements.firstOrNull { it.code == a.code }?.let {
+                                Text(
+                                    "Получено: ${SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()).format(Date(it.unlockedAt))}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(20.dp))
 
         Text("Оборудование", style = MaterialTheme.typography.headlineSmall)
         Text("Если снять галочку — упражнения с этим инвентарём будут заменены.",
             style = MaterialTheme.typography.bodySmall)
 
         Text("Свободные веса", fontWeight = FontWeight.SemiBold)
-        EquipmentToggle("Штанга", barbell) { barbell = it }
-        EquipmentToggle("Гантели", dumbbells) { dumbbells = it }
-        EquipmentToggle("Гиря", kettlebell) { kettlebell = it }
-        EquipmentToggle("Блины (диски)", weightPlates) { weightPlates = it }
-        EquipmentToggle("EZ-гриф", ezBar) { ezBar = it }
-        EquipmentToggle("Скамья", bench) { bench = it }
-        EquipmentToggle("Стойка для приседаний", squatRack) { squatRack = it }
-        EquipmentToggle("Турник", pullupBar) { pullupBar = it }
-        EquipmentToggle("Брусья", dipBar) { dipBar = it }
+        EquipmentToggle("Штанга", barbell, "barbell") { barbell = it }
+        EquipmentToggle("Гантели", dumbbells, "dumbbells") { dumbbells = it }
+        EquipmentToggle("Гиря", kettlebell, "kettlebell") { kettlebell = it }
+        EquipmentToggle("Блины (диски)", weightPlates, "weightPlates") { weightPlates = it }
+        EquipmentToggle("EZ-гриф", ezBar, "ezBar") { ezBar = it }
+        EquipmentToggle("Скамья", bench, "bench") { bench = it }
+        EquipmentToggle("Стойка для приседаний", squatRack, "squatRack") { squatRack = it }
+        EquipmentToggle("Турник", pullupBar, "pullupBar") { pullupBar = it }
+        EquipmentToggle("Брусья", dipBar, "dipBar") { dipBar = it }
 
         Text("Тренажёры и блоки", fontWeight = FontWeight.SemiBold)
-        EquipmentToggle("Блочный тренажёр (кроссовер)", cableMachine) { cableMachine = it }
-        EquipmentToggle("Тяга верхнего блока", latPulldown) { latPulldown = it }
-        EquipmentToggle("Жим ногами", legPress) { legPress = it }
-        EquipmentToggle("Машина Смита", smithMachine) { smithMachine = it }
-        EquipmentToggle("Гакк-приседания", hackSquat) { hackSquat = it }
-        EquipmentToggle("Кардио-тренажёр", cardioMachine) { cardioMachine = it }
+        EquipmentToggle("Блочный тренажёр (кроссовер)", cableMachine, "cableMachine") { cableMachine = it }
+        EquipmentToggle("Тяга верхнего блока", latPulldown, "latPulldown") { latPulldown = it }
+        EquipmentToggle("Жим ногами", legPress, "legPress") { legPress = it }
+        EquipmentToggle("Машина Смита", smithMachine, "smithMachine") { smithMachine = it }
+        EquipmentToggle("Гакк-приседания", hackSquat, "hackSquat") { hackSquat = it }
+        EquipmentToggle("Кардио-тренажёр", cardioMachine, "cardioMachine") { cardioMachine = it }
 
         Text("Функциональный инвентарь", fontWeight = FontWeight.SemiBold)
-        EquipmentToggle("Резинки", bands) { bands = it }
-        EquipmentToggle("Коврик", mat) { mat = it }
-        EquipmentToggle("Массажный ролл", foamRoller) { foamRoller = it }
-        EquipmentToggle("Медбол", medBall) { medBall = it }
-        EquipmentToggle("Канаты (battle ropes)", battleRopes) { battleRopes = it }
-        EquipmentToggle("Плиометрический ящик", plyoBox) { plyoBox = it }
-        EquipmentToggle("Утяжелительный жилет", weightVest) { weightVest = it }
-        EquipmentToggle("TRX-петли", trx) { trx = it }
+        EquipmentToggle("Резинки", bands, "resistanceBands") { bands = it }
+        EquipmentToggle("Коврик", mat, "mat") { mat = it }
+        EquipmentToggle("Массажный ролл", foamRoller, "foamRoller") { foamRoller = it }
+        EquipmentToggle("Медбол", medBall, "medicineBall") { medBall = it }
+        EquipmentToggle("Канаты (battle ropes)", battleRopes, "battleRopes") { battleRopes = it }
+        EquipmentToggle("Плиометрический ящик", plyoBox, "plyoBox") { plyoBox = it }
+        EquipmentToggle("Утяжелительный жилет", weightVest, "weightVest") { weightVest = it }
+        EquipmentToggle("TRX-петли", trx, "trx") { trx = it }
 
         Text("Травмы и ограничения", style = MaterialTheme.typography.headlineSmall)
-        EquipmentToggle("Колено", knee) { knee = it }
-        EquipmentToggle("Плечо", shoulder) { shoulder = it }
-        EquipmentToggle("Поясница", back) { back = it }
-        EquipmentToggle("Локоть", elbow) { elbow = it }
+        EquipmentToggle("Колено", knee, null) { knee = it }
+        EquipmentToggle("Плечо", shoulder, null) { shoulder = it }
+        EquipmentToggle("Поясница", back, null) { back = it }
+        EquipmentToggle("Локоть", elbow, null) { elbow = it }
 
         Button(
             onClick = { vm.saveProfile(buildUpdated(), regenerate = true) },
             modifier = Modifier.fillMaxWidth()
         ) { Text("Применить и перегенерировать") }
 
-        // ... (секция напоминаний, программы, о приложении — без изменений) ...
+        Spacer(Modifier.height(20.dp))
+
+        Text("Напоминания", style = MaterialTheme.typography.headlineSmall)
+        Text("Тренировка в $hour:00 (вес — 8:00, итоги недели — Пн 10:00)",
+            style = MaterialTheme.typography.bodySmall)
+        Slider(hour.toFloat(), { hour = it.toInt() }, valueRange = 5f..23f, steps = 17)
+        Button(
+            onClick = {
+                vm.saveProfile(profile.copy(reminderHour = hour))
+                ReminderScheduler.scheduleAll(ctx, hour)
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Применить") }
+
+        Spacer(Modifier.height(20.dp))
+
+        Text("Программа", style = MaterialTheme.typography.headlineSmall)
+        OutlinedButton(
+            onClick = { vm.saveProfile(buildUpdated(), regenerate = true) },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Сгенерировать заново") }
+
+        Spacer(Modifier.height(20.dp))
+
+        Text("О приложении", style = MaterialTheme.typography.headlineSmall)
+        Text(
+            "Не заменяет врача. При боли, травмах или хронических заболеваниях — " +
+                "консультация специалиста обязательна. Приложение не собирает " +
+                "данные наружу, всё хранится локально.",
+            style = MaterialTheme.typography.bodySmall
+        )
+        Text(
+            "Exercise data by RepDB (repdb.co)",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.primary
+        )
+    }
+
+    if (showWidgetHelp) {
+        AlertDialog(
+            onDismissRequest = { showWidgetHelp = false },
+            title = { Text("Как добавить виджет") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("1. Сверни приложение и перейди на главный экран")
+                    Text("2. Долгое нажатие на пустом месте экрана")
+                    Text("3. Выбери «Виджеты» / «Widgets»")
+                    Text("4. Найди «Тренер» в списке приложений")
+                    Text("5. Перетащи «Следующая тренировка» на экран")
+                }
+            },
+            confirmButton = { TextButton({ showWidgetHelp = false }) { Text("Понятно") } }
+        )
     }
 }
 
 @Composable
-private fun EquipmentToggle(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun EquipmentToggle(
+    label: String,
+    checked: Boolean,
+    flagName: String?,
+    onChange: (Boolean) -> Unit
+) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (flagName != null) {
+            EquipmentIcon(flagName = flagName, size = 24)
+            Spacer(Modifier.width(8.dp))
+        }
         Checkbox(checked = checked, onCheckedChange = onChange)
         Text(label)
     }
 }
-Text(
-    "Exercise data by RepDB (repdb.co)",
-    style = MaterialTheme.typography.bodySmall,
-    color = MaterialTheme.colorScheme.primary
-)
