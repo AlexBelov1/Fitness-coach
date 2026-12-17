@@ -21,7 +21,6 @@ data class ProfileEntity(
     val bestStreak: Int = 0,
     val lastTrainingAt: Long? = null,
 
-    // --- Свободные веса ---
     val hasBarbell: Boolean = true,
     val hasDumbbells: Boolean = true,
     val hasKettlebell: Boolean = false,
@@ -32,7 +31,6 @@ data class ProfileEntity(
     val hasPullupBar: Boolean = true,
     val hasDipBar: Boolean = false,
 
-    // --- Тренажёры и блоки ---
     val hasCableMachine: Boolean = false,
     val hasLatPulldown: Boolean = false,
     val hasLegPress: Boolean = false,
@@ -40,7 +38,6 @@ data class ProfileEntity(
     val hasHackSquat: Boolean = false,
     val hasCardioMachine: Boolean = false,
 
-    // --- Функциональный инвентарь ---
     val hasResistanceBands: Boolean = false,
     val hasMat: Boolean = false,
     val hasFoamRoller: Boolean = false,
@@ -50,13 +47,15 @@ data class ProfileEntity(
     val hasWeightVest: Boolean = false,
     val hasTrx: Boolean = false,
 
-    // --- Травмы ---
     val injuryKnee: Boolean = false,
     val injuryShoulder: Boolean = false,
     val injuryBack: Boolean = false,
     val injuryElbow: Boolean = false,
 
-    val waterGoalMl: Int = 2000
+    val waterGoalMl: Int = 2000,
+
+    /** Анкета заполнена — опросник больше не показывается при запуске. */
+    val questionnaireCompleted: Boolean = false
 )
 
 @Entity(tableName = "program")
