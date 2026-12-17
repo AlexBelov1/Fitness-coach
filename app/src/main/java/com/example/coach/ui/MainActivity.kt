@@ -77,7 +77,8 @@ class MainActivity : ComponentActivity() {
                 }
 
                 val p = profile
-                if (p == null || !p.onboarded) {
+                // Анкета показывается только если она ещё не заполнена
+                if (p == null || !p.questionnaireCompleted) {
                     OnboardingScreen(vm, p)
                 } else {
                     AppShell(vm, p)
