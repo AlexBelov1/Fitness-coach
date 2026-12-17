@@ -37,20 +37,29 @@ interface DayDao {
 interface ExerciseDao {
     @Query("SELECT * FROM exercise WHERE dayId=:did ORDER BY orderIndex")
     suspend fun forDay(did: Long): List<ExerciseEntity>
+
     @Query("SELECT * FROM exercise WHERE dayId=:did ORDER BY orderIndex")
     fun flowFor(did: Long): Flow<List<ExerciseEntity>>
+
     @Query("SELECT * FROM exercise WHERE name=:name LIMIT 1")
     suspend fun byName(name: String): ExerciseEntity?
+
     @Insert suspend fun insert(e: ExerciseEntity): Long
+
+    @Query("UPDATE exercise SET currentWeightKg=:w WHERE dayId=:dayId AND name=:name")
+    suspend fun updateWeightForDay(dayId: Long, name: String, w: Double)
+
     @Query("UPDATE exercise SET currentWeightKg=:w WHERE name=:name")
     suspend fun updateWeight(name: String, w: Double)
+
     @Query("UPDATE exercise SET sets=:s WHERE dayId=:did AND name=:name")
     suspend fun updateSets(did: Long, name: String, s: Int)
+
     @Query("UPDATE exercise SET name=:newName WHERE dayId=:did AND name=:oldName")
     suspend fun swapExercise(did: Long, oldName: String, newName: String)
+
     @Query("DELETE FROM exercise WHERE dayId=:did") suspend fun clearFor(did: Long)
 }
-
 @Dao
 interface LogDao {
     @Query("SELECT * FROM log_entry ORDER BY date DESC") fun flowAll(): Flow<List<LogEntity>>
