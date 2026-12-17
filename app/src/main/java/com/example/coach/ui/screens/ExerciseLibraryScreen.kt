@@ -2,11 +2,13 @@ package com.example.coach.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
@@ -18,11 +20,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.coach.data.ExerciseInfo
 import com.example.coach.data.ExerciseLibrary
+import com.example.coach.ui.components.ExerciseImage
+import com.example.coach.ui.components.MuscleIconsRow
 
 @Composable
 fun ExerciseLibraryScreen() {
@@ -64,13 +69,22 @@ fun ExerciseInfoCard(info: ExerciseInfo, isExpanded: Boolean, onClick: () -> Uni
     Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Column(
             Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(info.name, fontWeight = FontWeight.Bold)
-            Text(
-                "Мышцы: ${info.primaryMuscles.joinToString()}",
-                style = MaterialTheme.typography.bodySmall
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ExerciseImage(exerciseName = info.name, size = 72)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(info.name, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(4.dp))
+                    MuscleIconsRow(muscles = info.primaryMuscles)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Мышцы: ${info.primaryMuscles.joinToString()}",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
             if (isExpanded) {
                 Text("Техника", fontWeight = FontWeight.Medium)
                 Text(info.technique, style = MaterialTheme.typography.bodySmall)
