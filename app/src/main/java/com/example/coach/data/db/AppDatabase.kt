@@ -11,9 +11,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
     entities = [
         ProfileEntity::class, ProgramEntity::class, WorkoutDayEntity::class,
         ExerciseEntity::class, LogEntity::class, SetLogEntity::class,
-        WeightLogEntity::class, MeasurementEntity::class, AchievementEntity::class
+        WeightLogEntity::class, MeasurementEntity::class, AchievementEntity::class,
+        FoodProductEntity::class, FoodEntryEntity::class
     ],
-    version = 8,
+    version = 9,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -26,6 +27,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun weightLog(): WeightLogDao
     abstract fun measurement(): MeasurementDao
     abstract fun achievement(): AchievementDao
+    abstract fun foodDao(): FoodDao
 
     companion object {
         @Volatile private var INSTANCE: AppDatabase? = null
@@ -102,8 +104,37 @@ abstract class AppDatabase : RoomDatabase() {
         private val MIGRATION_7_8 = object : Migration(7, 8) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE profile ADD COLUMN questionnaireCompleted INTEGER NOT NULL DEFAULT 0")
-                // Если анкета уже была заполнена (onboarded = 1), считаем её завершённой
                 db.execSQL("UPDATE profile SET questionnaireCompleted = 1 WHERE onboarded = 1")
+            }
+        }
+
+        private val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS food_product (" +
+                        "barcode TEXT PRIMARY KEY NOT NULL, " +
+                        "name TEXT NOT NULL, " +
+                        "brand TEXT, " +
+                        "caloriesPer100g REAL NOT NULL, " +
+                        "proteinsPer100g REAL NOT NULL, " +
+                        "fatsPer100g REAL NOT NULL, " +
+                        "carbsPer100g REAL NOT NULL, " +
+                        "servingSizeG REAL, " +
+                        "isUserCreated INTEGER NOT NULL DEFAULT 0)"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS food_entry (" +
+                        "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "date INTEGER NOT NULL, " +
+                        "mealType TEXT NOT NULL, " +
+                        "productName TEXT NOT NULL, " +
+                        "grams REAL NOT NULL, " +
+                        "calories REAL NOT NULL, " +
+                        "proteins REAL NOT NULL, " +
+                        "fats REAL NOT NULL, " +
+                        "carbs REAL NOT NULL, " +
+                        "barcode TEXT)"
+                )
             }
         }
 
@@ -113,7 +144,8 @@ abstract class AppDatabase : RoomDatabase() {
             )
                 .addMigrations(
                     MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4,
-                    MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8
+                    MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7,
+                    MIGRATION_7_8, MIGRATION_8_9
                 )
                 .fallbackToDestructiveMigration()
                 .build()
