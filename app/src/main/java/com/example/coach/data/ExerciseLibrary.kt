@@ -84,8 +84,8 @@ object ExerciseLibrary {
     fun alternatives(name: String): List<String> = _all[name]?.alternatives ?: emptyList()
     fun isTimeBased(name: String): Boolean = _all[name]?.isTimeBased ?: false
 
-    private fun loadFromJson(context: Context): Map<String, ExerciseInfo> {
-        val result = mutableMapOf<String, ExerciseInfo>()
+        private fun loadFromJson(context: Context): Map<String, ExerciseInfo> {
+        val rawEnglish = mutableMapOf<String, ExerciseInfo>()
         try {
             val jsonText = context.assets.open("exercises.json")
                 .bufferedReader().use { it.readText() }
@@ -130,7 +130,7 @@ object ExerciseLibrary {
                     instructions.mapIndexed { idx, s -> "${idx + 1}. $s" }.joinToString(" ")
                 } else ex.optString("description", "")
 
-                result[name] = ExerciseInfo(
+                rawEnglish[name] = ExerciseInfo(
                     name = name,
                     primaryMuscles = primaryMuscles,
                     compound = compound,
@@ -140,20 +140,26 @@ object ExerciseLibrary {
                     isTimeBased = isTime
                 )
             }
-
-            // Убираем английские дубли для тех упражнений, у которых есть русский алиас
-            val duplicateEnglishNames = russianToEnglish.values.toSet()
-            duplicateEnglishNames.forEach { result.remove(it) }
-
-            // Добавляем русские алиасы
-            russianToEnglish.forEach { (ru, en) ->
-                // Ищем английский оригинал до удаления
-                // (или сразу — info уже удалён выше, поэтому ищем в исходном result)
-            }
-            // Восстанавливаем английские для алиасов: перечитываем ещё раз не нужно —
-            // см. ниже: проще сделать в 2 прохода. Пропускаем для простоты:
-            // если английский удалён, русский алиас не добавится. Поэтому делаем по-другому:
         } catch (_: Exception) { }
+
+        // Собираем итоговую карту: русские алиасы + английские оригиналы
+        val result = mutableMapOf<String, ExerciseInfo>()
+        val usedEnglish = mutableSetOf<String>()
+
+        // 1) Русские алиасы (если английский оригинал найден)
+        russianToEnglish.forEach { (ru, en) ->
+            rawEnglish[en]?.let { info ->
+                result[ru] = info.copy(name = ru)
+                usedEnglish += en
+            }
+        }
+
+        // 2) Оставшиеся английские (у которых нет русского алиаса)
+        rawEnglish.forEach { (name, info) ->
+            if (name !in usedEnglish) {
+                result[name] = info
+            }
+        }
+
         return result
     }
-}
