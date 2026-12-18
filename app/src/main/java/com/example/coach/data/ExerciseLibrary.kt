@@ -20,7 +20,6 @@ object ExerciseLibrary {
     val all: Map<String, ExerciseInfo> get() = _all
     private var initialized = false
 
-    // Русское название -> английское (как в JSON RepDB)
     private val russianToEnglish: Map<String, String> = mapOf(
         "Приседания со штангой" to "Barbell Back Squat",
         "Жим лёжа" to "Barbell Bench Press",
@@ -73,7 +72,6 @@ object ExerciseLibrary {
         "Русский твист с блином" to "Russian Twist"
     )
 
-    /** Вызывается один раз при старте приложения (в MainActivity.onCreate). */
     fun init(context: Context) {
         if (initialized) return
         initialized = true
@@ -84,8 +82,9 @@ object ExerciseLibrary {
     fun alternatives(name: String): List<String> = _all[name]?.alternatives ?: emptyList()
     fun isTimeBased(name: String): Boolean = _all[name]?.isTimeBased ?: false
 
-        private fun loadFromJson(context: Context): Map<String, ExerciseInfo> {
+    private fun loadFromJson(context: Context): Map<String, ExerciseInfo> {
         val rawEnglish = mutableMapOf<String, ExerciseInfo>()
+
         try {
             val jsonText = context.assets.open("exercises.json")
                 .bufferedReader().use { it.readText() }
@@ -142,11 +141,9 @@ object ExerciseLibrary {
             }
         } catch (_: Exception) { }
 
-        // Собираем итоговую карту: русские алиасы + английские оригиналы
         val result = mutableMapOf<String, ExerciseInfo>()
         val usedEnglish = mutableSetOf<String>()
 
-        // 1) Русские алиасы (если английский оригинал найден)
         russianToEnglish.forEach { (ru, en) ->
             rawEnglish[en]?.let { info ->
                 result[ru] = info.copy(name = ru)
@@ -154,7 +151,6 @@ object ExerciseLibrary {
             }
         }
 
-        // 2) Оставшиеся английские (у которых нет русского алиаса)
         rawEnglish.forEach { (name, info) ->
             if (name !in usedEnglish) {
                 result[name] = info
@@ -163,3 +159,4 @@ object ExerciseLibrary {
 
         return result
     }
+}
