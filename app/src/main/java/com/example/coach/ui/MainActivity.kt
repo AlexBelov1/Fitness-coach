@@ -46,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.coach.data.ExerciseLibrary
 import com.example.coach.data.db.ProfileEntity
 import com.example.coach.service.ReminderScheduler
 import com.example.coach.ui.screens.CalendarScreen
@@ -63,6 +64,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // ЗАГРУЖАЕМ БИБЛИОТЕКУ УПРАЖНЕНИЙ ИЗ assets/exercises.json
+        ExerciseLibrary.init(this)
         ReminderScheduler.createChannel(this)
         setContent {
             MaterialTheme {
@@ -77,7 +80,6 @@ class MainActivity : ComponentActivity() {
                 }
 
                 val p = profile
-                // Анкета показывается только если она ещё не заполнена
                 if (p == null || !p.questionnaireCompleted) {
                     OnboardingScreen(vm, p)
                 } else {
