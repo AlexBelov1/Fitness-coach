@@ -4,9 +4,13 @@ import android.app.Application
 import androidx.glance.appwidget.updateAll
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.coach.data.ApiClient
 import com.example.coach.data.ExerciseLibrary
+import com.example.coach.data.FoodRepository
 import com.example.coach.data.db.AppDatabase
 import com.example.coach.data.db.ExerciseEntity
+import com.example.coach.data.db.FoodEntryEntity
+import com.example.coach.data.db.FoodProductEntity
 import com.example.coach.data.db.LogEntity
 import com.example.coach.data.db.MeasurementEntity
 import com.example.coach.data.db.ProfileEntity
@@ -33,6 +37,7 @@ import java.util.Calendar
 class CoachViewModel(app: Application) : AndroidViewModel(app) {
 
     private val db = AppDatabase.get(app)
+    private val foodRepository = FoodRepository(db, ApiClient.api)
 
     val profile = db.profile().flow()
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -80,7 +85,6 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Тихое сохранение анкеты без генерации программы. */
     fun saveProfileSilent(p: ProfileEntity) {
         viewModelScope.launch {
             val current = db.profile().get()
@@ -380,6 +384,31 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
         m.contains("кор") -> "кор"
         m.contains("предплеч") -> "предплечье"
         else -> null
+    }
+
+    // ============================ ДНЕВНИК ПИТАНИЯ ============================
+
+    fun foodEntriesForDay(dayStart: Long): Flow<List<FoodEntryEntity>> {
+        val dayEnd = dayStart + 24 * 3600 * 1000L
+        return db.foodDao().flowForDay(dayStart, dayEnd)
+    }
+
+    fun addFoodEntry(entry: FoodEntryEntity) {
+        viewModelScope.launch { db.foodDao().insertEntry(entry) }
+    }
+
+    fun deleteFoodEntry(entry: FoodEntryEntity) {
+        viewModelScope.launch { db.foodDao().deleteEntry(entry) }
+    }
+
+    suspend fun getFoodProductByBarcode(barcode: String): FoodProductEntity? =
+        foodRepository.getProductByBarcode(barcode)
+
+    suspend fun searchFoodProducts(query: String): List<FoodProductEntity> =
+        foodRepository.searchProducts(query)
+
+    fun saveUserProduct(product: FoodProductEntity) {
+        viewModelScope.launch { db.foodDao().insertProduct(product) }
     }
 }
 
