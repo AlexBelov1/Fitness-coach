@@ -20,7 +20,6 @@ data class ProfileEntity(
     val streak: Int = 0,
     val bestStreak: Int = 0,
     val lastTrainingAt: Long? = null,
-
     val hasBarbell: Boolean = true,
     val hasDumbbells: Boolean = true,
     val hasKettlebell: Boolean = false,
@@ -30,14 +29,12 @@ data class ProfileEntity(
     val hasSquatRack: Boolean = false,
     val hasPullupBar: Boolean = true,
     val hasDipBar: Boolean = false,
-
     val hasCableMachine: Boolean = false,
     val hasLatPulldown: Boolean = false,
     val hasLegPress: Boolean = false,
     val hasSmithMachine: Boolean = false,
     val hasHackSquat: Boolean = false,
     val hasCardioMachine: Boolean = false,
-
     val hasResistanceBands: Boolean = false,
     val hasMat: Boolean = false,
     val hasFoamRoller: Boolean = false,
@@ -46,15 +43,11 @@ data class ProfileEntity(
     val hasPlyoBox: Boolean = false,
     val hasWeightVest: Boolean = false,
     val hasTrx: Boolean = false,
-
     val injuryKnee: Boolean = false,
     val injuryShoulder: Boolean = false,
     val injuryBack: Boolean = false,
     val injuryElbow: Boolean = false,
-
     val waterGoalMl: Int = 2000,
-
-    /** Анкета заполнена — опросник больше не показывается при запуске. */
     val questionnaireCompleted: Boolean = false
 )
 
@@ -142,4 +135,31 @@ data class MeasurementEntity(
 data class AchievementEntity(
     @PrimaryKey val code: String,
     val unlockedAt: Long
+)
+
+@Entity(tableName = "food_product")
+data class FoodProductEntity(
+    @PrimaryKey val barcode: String,
+    val name: String,
+    val brand: String? = null,
+    val caloriesPer100g: Double,
+    val proteinsPer100g: Double,
+    val fatsPer100g: Double,
+    val carbsPer100g: Double,
+    val servingSizeG: Double? = null,
+    val isUserCreated: Boolean = false
+)
+
+@Entity(tableName = "food_entry")
+data class FoodEntryEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val date: Long,
+    val mealType: String,
+    val productName: String,
+    val grams: Double,
+    val calories: Double,
+    val proteins: Double,
+    val fats: Double,
+    val carbs: Double,
+    val barcode: String? = null
 )
