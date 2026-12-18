@@ -37,29 +37,22 @@ interface DayDao {
 interface ExerciseDao {
     @Query("SELECT * FROM exercise WHERE dayId=:did ORDER BY orderIndex")
     suspend fun forDay(did: Long): List<ExerciseEntity>
-
     @Query("SELECT * FROM exercise WHERE dayId=:did ORDER BY orderIndex")
     fun flowFor(did: Long): Flow<List<ExerciseEntity>>
-
     @Query("SELECT * FROM exercise WHERE name=:name LIMIT 1")
     suspend fun byName(name: String): ExerciseEntity?
-
     @Insert suspend fun insert(e: ExerciseEntity): Long
-
     @Query("UPDATE exercise SET currentWeightKg=:w WHERE dayId=:dayId AND name=:name")
     suspend fun updateWeightForDay(dayId: Long, name: String, w: Double)
-
     @Query("UPDATE exercise SET currentWeightKg=:w WHERE name=:name")
     suspend fun updateWeight(name: String, w: Double)
-
     @Query("UPDATE exercise SET sets=:s WHERE dayId=:did AND name=:name")
     suspend fun updateSets(did: Long, name: String, s: Int)
-
     @Query("UPDATE exercise SET name=:newName WHERE dayId=:did AND name=:oldName")
     suspend fun swapExercise(did: Long, oldName: String, newName: String)
-
     @Query("DELETE FROM exercise WHERE dayId=:did") suspend fun clearFor(did: Long)
 }
+
 @Dao
 interface LogDao {
     @Query("SELECT * FROM log_entry ORDER BY date DESC") fun flowAll(): Flow<List<LogEntity>>
@@ -76,9 +69,7 @@ interface SetLogDao {
     suspend fun forExercise(name: String): List<SetLogEntity>
     @Insert suspend fun insertAll(list: List<SetLogEntity>)
     @Query("SELECT DISTINCT exerciseName FROM set_log") suspend fun allExercises(): List<String>
-
-    @Query("SELECT * FROM set_log ORDER BY id ASC")
-    fun flowAll(): Flow<List<SetLogEntity>>
+    @Query("SELECT * FROM set_log ORDER BY id ASC") fun flowAll(): Flow<List<SetLogEntity>>
 }
 
 @Dao
@@ -88,10 +79,8 @@ interface WeightLogDao {
     @Insert suspend fun insert(w: WeightLogEntity)
     @Query("SELECT * FROM weight_log ORDER BY date DESC LIMIT 14")
     suspend fun last14(): List<WeightLogEntity>
-
     @Query("SELECT * FROM weight_log WHERE date >= :from AND date < :to ORDER BY date DESC LIMIT 1")
     suspend fun getForDay(from: Long, to: Long): WeightLogEntity?
-
     @Query("DELETE FROM weight_log WHERE id = :id")
     suspend fun deleteById(id: Long)
 }
@@ -109,4 +98,23 @@ interface AchievementDao {
     @Query("SELECT * FROM achievement") fun flowAll(): Flow<List<AchievementEntity>>
     @Query("SELECT * FROM achievement") suspend fun all(): List<AchievementEntity>
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun unlock(a: AchievementEntity)
+}
+
+@Dao
+interface FoodDao {
+    @Query("SELECT * FROM food_entry WHERE date >= :dayStart AND date < :dayEnd ORDER BY id ASC")
+    fun flowForDay(dayStart: Long, dayEnd: Long): Flow<List<FoodEntryEntity>>
+
+    @Insert suspend fun insertEntry(entry: FoodEntryEntity)
+
+    @Delete suspend fun deleteEntry(entry: FoodEntryEntity)
+
+    @Query("SELECT * FROM food_product WHERE barcode = :barcode LIMIT 1")
+    suspend fun getProductByBarcode(barcode: String): FoodProductEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertProduct(product: FoodProductEntity)
+
+    @Query("SELECT * FROM food_product WHERE name LIKE '%' || :query || '%' ORDER BY name LIMIT 30")
+    suspend fun searchProducts(query: String): List<FoodProductEntity>
 }
