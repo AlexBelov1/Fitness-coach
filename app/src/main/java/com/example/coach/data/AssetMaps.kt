@@ -5,7 +5,6 @@ import org.json.JSONObject
 
 object AssetMaps {
 
-    // === Упражнения: рус -> английское имя в exercises.json ===
     private val exerciseNameMap: Map<String, String> = mapOf(
         "Приседания со штангой" to "Barbell Back Squat",
         "Жим лёжа" to "Barbell Bench Press",
@@ -58,7 +57,6 @@ object AssetMaps {
         "Русский твист с блином" to "Russian Twist"
     )
 
-    // === Мышцы: рус -> список вероятных имён файлов ===
     private val muscleCandidates: Map<String, List<String>> = mapOf(
         "Квадрицепс" to listOf("quadriceps", "quads", "quad"),
         "Ягодицы" to listOf("glutes", "gluteus", "glute"),
@@ -81,7 +79,6 @@ object AssetMaps {
         "Всё тело" to listOf("full-body")
     )
 
-    // === Инвентарь: имя флага -> список вероятных имён файлов ===
     private val equipmentCandidates: Map<String, List<String>> = mapOf(
         "barbell" to listOf("barbell"),
         "dumbbells" to listOf("dumbbell", "dumbbells"),
@@ -93,14 +90,14 @@ object AssetMaps {
         "cableMachine" to listOf("cable-machine", "cable_machine", "cable", "crossover"),
         "latPulldown" to listOf("lat-pulldown", "lat_pulldown", "lat-pulldown-machine", "pulldown"),
         "legPress" to listOf("leg-press", "leg_press", "leg-press-machine"),
-        "smithMachine" to listOf("smith-machine", "smith_machine", "smith", "smith-machine"),
-        "hackSquat" to listOf("hack-squat", "hack_squat", "hack-squat-machine", "hack-squat"),
-        "cardioMachine" to listOf("cardio-machine", "cardio", "cardio_machine", "treadmill"),
-        "resistanceBands" to listOf("resistance-band", "resistance_band", "bands", "resistance-bands", "band"),
+        "smithMachine" to listOf("smith-machine", "smith_machine", "smith"),
+        "hackSquat" to listOf("hack-squat", "hack_squat", "hack-squat-machine"),
+        "cardioMachine" to listOf("cardio-machine", "cardio", "treadmill"),
+        "resistanceBands" to listOf("resistance-band", "resistance_band", "bands", "band"),
         "mat" to listOf("mat", "yoga-mat", "yoga_mat", "exercise-mat"),
         "foamRoller" to listOf("foam-roller", "foam_roller", "roller"),
-        "medicineBall" to listOf("medicine-ball", "medicine_ball", "med-ball", "med_ball"),
-        "battleRopes" to listOf("battle-ropes", "battle_ropes", "battle-rope", "battle-rope"),
+        "medicineBall" to listOf("medicine-ball", "medicine_ball", "med-ball"),
+        "battleRopes" to listOf("battle-ropes", "battle_ropes", "battle-rope"),
         "plyoBox" to listOf("plyo-box", "plyo_box", "plyo", "box"),
         "weightVest" to listOf("weight-vest", "weight_vest", "vest"),
         "trx" to listOf("trx", "trx-suspension", "suspension-trainer"),
@@ -115,7 +112,8 @@ object AssetMaps {
     // ============================ УПРАЖНЕНИЯ ============================
 
     fun findExerciseImagePath(context: Context, exerciseName: String): String? {
-        val englishName = exerciseNameMap[exerciseName] ?: return null
+        // Если русское имя — мапим на английское; если английское — используем как есть
+        val englishName = exerciseNameMap[exerciseName] ?: exerciseName
         val slug = findExerciseSlug(context, englishName) ?: return null
         return "file:///android_asset/images/flat/${slug}-start.webp"
     }
@@ -140,15 +138,14 @@ object AssetMaps {
                     result[name.lowercase()] = id
                 }
             }
-        } catch (_: Exception) {
-        }
+        } catch (_: Exception) { }
         return result
     }
 
     // ============================ МЫШЦЫ ============================
 
     fun findMuscleIconPath(context: Context, muscleName: String): String? {
-        val candidates = muscleCandidates[muscleName] ?: return null
+        val candidates = muscleCandidates[muscleName] ?: listOf(muscleName.lowercase())
         val files = muscleFilesCache ?: scan(context, "images/muscles").also { muscleFilesCache = it }
         return findInFiles(files, candidates, "images/muscles")
     }
@@ -156,34 +153,24 @@ object AssetMaps {
     // ============================ ИНВЕНТАРЬ ============================
 
     fun findEquipmentIconPath(context: Context, flagName: String): String? {
-        val candidates = equipmentCandidates[flagName] ?: return null
+        val candidates = equipmentCandidates[flagName] ?: listOf(flagName.lowercase())
         val files = equipmentFilesCache ?: scan(context, "images/equipment").also { equipmentFilesCache = it }
         return findInFiles(files, candidates, "images/equipment")
     }
 
     // ============================ ОБЩЕЕ ============================
 
-    private fun findInFiles(
-        files: Set<String>,
-        candidates: List<String>,
-        folder: String
-    ): String? {
+    private fun findInFiles(files: Set<String>, candidates: List<String>, folder: String): String? {
         for (c in candidates) {
             for (ext in listOf("webp", "png", "jpg", "jpeg")) {
                 val fileName = "$c.$ext"
-                if (files.contains(fileName)) {
-                    return "file:///android_asset/$folder/$fileName"
-                }
+                if (files.contains(fileName)) return "file:///android_asset/$folder/$fileName"
             }
         }
         return null
     }
 
-    private fun scan(context: Context, folder: String): Set<String> {
-        return try {
-            context.assets.list(folder)?.toSet() ?: emptySet()
-        } catch (_: Exception) {
-            emptySet()
-        }
-    }
+    private fun scan(context: Context, folder: String): Set<String> = try {
+        context.assets.list(folder)?.toSet() ?: emptySet()
+    } catch (_: Exception) { emptySet() }
 }
