@@ -41,6 +41,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.coach.data.ThemePrefs
 import com.example.coach.data.db.ProfileEntity
@@ -95,6 +99,7 @@ fun MoreScreen(
     var back by remember { mutableStateOf(profile.injuryBack) }
     var elbow by remember { mutableStateOf(profile.injuryElbow) }
     var showWidgetHelp by remember { mutableStateOf(false) }
+    var showHealthConnect by remember { mutableStateOf(false) }
     var showImportConfirm by remember { mutableStateOf<String?>(null) }
 
     // --- Экспорт ---
@@ -155,6 +160,21 @@ fun MoreScreen(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        if (showHealthConnect) {
+            HealthConnectScreen(vm = vm, onBack = { showHealthConnect = false })
+            return
+        }
+                Text("Health Connect", style = MaterialTheme.typography.headlineSmall)
+        Text(
+            "Синхронизация веса, шагов и сна с системным сервисом Android.",
+            style = MaterialTheme.typography.bodySmall
+        )
+        Button(
+            onClick = { showHealthConnect = true },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("⚙️ Настроить Health Connect") }
+
+        Spacer(Modifier.height(20.dp))
         // ============ ТЕМА ============
         Text("Тема", style = MaterialTheme.typography.headlineSmall)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
