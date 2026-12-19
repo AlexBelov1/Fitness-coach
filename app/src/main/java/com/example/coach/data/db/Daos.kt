@@ -117,6 +117,12 @@ interface FoodDao {
 
     @Query("SELECT * FROM food_product WHERE name LIKE '%' || :query || '%' ORDER BY name LIMIT 30")
     suspend fun searchProducts(query: String): List<FoodProductEntity>
+
+    @Query("SELECT * FROM food_product WHERE isFavorite = 1 ORDER BY name")
+    fun flowFavorites(): Flow<List<FoodProductEntity>>
+
+    @Query("UPDATE food_product SET isFavorite = :fav WHERE barcode = :barcode")
+    suspend fun setFavorite(barcode: String, fav: Boolean)
 }
 @Dao
 interface CheckInDao {
@@ -134,4 +140,15 @@ interface CheckInDao {
 
     @Query("DELETE FROM check_in WHERE date = :date")
     suspend fun deleteForDay(date: Long)
+}
+@Dao
+interface WaterDao {
+    @Query("SELECT * FROM water_log WHERE date = :date LIMIT 1")
+    fun flowForDay(date: Long): Flow<WaterLogEntity?>
+
+    @Query("SELECT * FROM water_log WHERE date = :date LIMIT 1")
+    suspend fun getForDay(date: Long): WaterLogEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun save(log: WaterLogEntity)
 }
