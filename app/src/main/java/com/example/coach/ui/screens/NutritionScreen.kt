@@ -46,8 +46,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.coach.data.db.FoodEntryEntity
 import com.example.coach.data.db.FoodProductEntity
+import com.example.coach.data.db.FoodTemplateEntity
 import com.example.coach.data.db.ProfileEntity
 import com.example.coach.ui.CoachViewModel
+import com.google.gson.Gson
+import com.google.gson.reflect.TypeToken
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -55,6 +58,16 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
+
+data class TemplateItem(
+    val name: String,
+    val grams: Double,
+    val cal: Double,
+    val prot: Double,
+    val fat: Double,
+    val carb: Double,
+    val barcode: String?
+)
 
 @Composable
 fun NutritionScreen(vm: CoachViewModel, profile: ProfileEntity) {
@@ -76,8 +89,8 @@ fun NutritionScreen(vm: CoachViewModel, profile: ProfileEntity) {
     val waterLog by vm.waterForDay(dayStart)
         .collectAsStateWithLifecycle(initialValue = null)
     val favorites by vm.favoriteProducts.collectAsStateWithLifecycle()
+    val templates by vm.foodTemplates.collectAsStateWithLifecycle()
 
-    // Цели КБЖУ
     val tdee = vm.estimateTdee(p)
     val targetCalories = vm.targetKcal(tdee, p.goal)
     val proteinTarget = (p.weightKg * if (p.goal == "FAT_LOSS") 2.0 else 1.8).roundToInt()
@@ -92,7 +105,6 @@ fun NutritionScreen(vm: CoachViewModel, profile: ProfileEntity) {
     val waterToday = waterLog?.totalMl ?: 0
     val waterGoal = p.waterGoalMl
 
-    // Состояния
     var addDialogMeal by remember { mutableStateOf<String?>(null) }
     var showScannerLoading by remember { mutableStateOf(false) }
     var portionProduct by remember { mutableStateOf<FoodProductEntity?>(null) }
@@ -100,6 +112,8 @@ fun NutritionScreen(vm: CoachViewModel, profile: ProfileEntity) {
     var showSearchDialog by remember { mutableStateOf(false) }
     var showManualDialog by remember { mutableStateOf(false) }
     var showFavoritesDialog by remember { mutableStateOf(false) }
+    var showTemplatesDialog by remember { mutableStateOf(false) }
+    var saveTemplateFor by remember { mutableStateOf<String?>(null) }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -125,18 +139,10 @@ fun NutritionScreen(vm: CoachViewModel, profile: ProfileEntity) {
                     modifier = Modifier.fillMaxWidth()
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedButton({ vm.addWater(dayStart, 250) }, Modifier.weight(1f)) { Text("+250") }
+                    OutlinedButton({ vm.addWater(dayStart, 500) }, Modifier.weight(1f)) { Text("+500") }
                     OutlinedButton(
-                        onClick = { vm.addWater(dayStart, 250) },
-                        modifier = Modifier.weight(1f)
-                    ) { Text("+250 мл") }
-                    OutlinedButton(
-                        onClick = { vm.addWater(dayStart, 500) },
-                        modifier = Modifier.weight(1f)
-                    ) { Text("+500 мл") }
-                    OutlinedButton(
-                        onClick = {
-                            if (waterToday >= 250) vm.addWater(dayStart, -250)
-                        },
+                        onClick = { if (waterToday >= 250) vm.addWater(dayStart, -250) },
                         enabled = waterToday >= 250,
                         modifier = Modifier.weight(1f)
                     ) { Text("−250") }
@@ -144,7 +150,7 @@ fun NutritionScreen(vm: CoachViewModel, profile: ProfileEntity) {
             }
         }
 
-        // --- СВОДКА ДНЯ ---
+        // --- СВОДКА ---
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Съедено за день", fontWeight = FontWeight.Medium)
@@ -189,14 +195,18 @@ fun NutritionScreen(vm: CoachViewModel, profile: ProfileEntity) {
                             Column(Modifier.weight(1f)) {
                                 Text(entry.productName, style = MaterialTheme.typography.bodyMedium)
                                 Text(
-                                    "${entry.grams.roundToInt()} г · ${entry.calories.roundToInt()} ккал " +
-                                        "(Б ${entry.proteins.roundToInt()} Ж ${entry.fats.roundToInt()} У ${entry.carbs.roundToInt()})",
+                                    "${entry.grams.roundToInt()} г · ${entry.calories.roundToInt()} ккал",
                                     style = MaterialTheme.typography.bodySmall
                                 )
                             }
                             IconButton(onClick = { vm.deleteFoodEntry(entry) }) {
                                 Icon(Icons.Default.Delete, contentDescription = "Удалить")
                             }
+                        }
+                    }
+                    if (entries.isNotEmpty()) {
+                        TextButton(onClick = { saveTemplateFor = type }) {
+                            Text("💾 Сохранить как шаблон", style = MaterialTheme.typography.labelSmall)
                         }
                     }
                 }
@@ -245,9 +255,7 @@ fun NutritionScreen(vm: CoachViewModel, profile: ProfileEntity) {
                                 }
                                 .addOnFailureListener { e ->
                                     showScannerLoading = false
-                                    Toast.makeText(
-                                        context, "Ошибка: ${e.message}", Toast.LENGTH_SHORT
-                                    ).show()
+                                    Toast.makeText(context, "Ошибка: ${e.message}", Toast.LENGTH_SHORT).show()
                                 }
                         },
                         modifier = Modifier.fillMaxWidth()
@@ -271,6 +279,17 @@ fun NutritionScreen(vm: CoachViewModel, profile: ProfileEntity) {
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("⭐ Избранное (${favorites.size})") }
 
+                    if (templates.isNotEmpty()) {
+                        OutlinedButton(
+                            onClick = {
+                                addDialogMeal = null
+                                portionMeal = mealType
+                                showTemplatesDialog = true
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("📋 Шаблоны (${templates.size})") }
+                    }
+
                     OutlinedButton(
                         onClick = {
                             addDialogMeal = null
@@ -285,7 +304,7 @@ fun NutritionScreen(vm: CoachViewModel, profile: ProfileEntity) {
         )
     }
 
-    // ============ ИНДИКАТОР ЗАГРУЗКИ СКАНЕРА ============
+    // ============ ИНДИКАТОР СКАНЕРА ============
     if (showScannerLoading) {
         AlertDialog(
             onDismissRequest = {},
@@ -301,7 +320,7 @@ fun NutritionScreen(vm: CoachViewModel, profile: ProfileEntity) {
         )
     }
 
-    // ============ ДИАЛОГ ПОРЦИИ ============
+    // ============ ПОРЦИЯ ============
     val pp = portionProduct
     if (pp != null) {
         val isFav = favorites.any { it.barcode == pp.barcode }
@@ -313,24 +332,25 @@ fun NutritionScreen(vm: CoachViewModel, profile: ProfileEntity) {
             onDismiss = { portionProduct = null },
             onConfirm = { grams ->
                 val factor = grams / 100.0
-                val entry = FoodEntryEntity(
-                    date = System.currentTimeMillis(),
-                    mealType = portionMeal,
-                    productName = pp.name,
-                    grams = grams,
-                    calories = pp.caloriesPer100g * factor,
-                    proteins = pp.proteinsPer100g * factor,
-                    fats = pp.fatsPer100g * factor,
-                    carbs = pp.carbsPer100g * factor,
-                    barcode = pp.barcode
+                vm.addFoodEntry(
+                    FoodEntryEntity(
+                        date = System.currentTimeMillis(),
+                        mealType = portionMeal,
+                        productName = pp.name,
+                        grams = grams,
+                        calories = pp.caloriesPer100g * factor,
+                        proteins = pp.proteinsPer100g * factor,
+                        fats = pp.fatsPer100g * factor,
+                        carbs = pp.carbsPer100g * factor,
+                        barcode = pp.barcode
+                    )
                 )
-                vm.addFoodEntry(entry)
                 portionProduct = null
             }
         )
     }
 
-    // ============ ДИАЛОГ ПОИСКА ============
+    // ============ ПОИСК ============
     if (showSearchDialog) {
         SearchFoodDialog(
             vm = vm,
@@ -342,7 +362,7 @@ fun NutritionScreen(vm: CoachViewModel, profile: ProfileEntity) {
         )
     }
 
-    // ============ ДИАЛОГ ИЗБРАННЫХ ============
+    // ============ ИЗБРАННЫЕ ============
     if (showFavoritesDialog) {
         AlertDialog(
             onDismissRequest = { showFavoritesDialog = false },
@@ -366,9 +386,7 @@ fun NutritionScreen(vm: CoachViewModel, profile: ProfileEntity) {
                                             style = MaterialTheme.typography.bodySmall
                                         )
                                     }
-                                    IconButton(onClick = {
-                                        vm.setProductFavorite(product.barcode, false)
-                                    }) {
+                                    IconButton(onClick = { vm.setProductFavorite(product.barcode, false) }) {
                                         Icon(Icons.Default.Star, contentDescription = "Убрать")
                                     }
                                 }
@@ -381,8 +399,98 @@ fun NutritionScreen(vm: CoachViewModel, profile: ProfileEntity) {
                     }
                 }
             },
-            confirmButton = {
-                TextButton({ showFavoritesDialog = false }) { Text("Закрыть") }
+            confirmButton = { TextButton({ showFavoritesDialog = false }) { Text("Закрыть") } }
+        )
+    }
+
+    // ============ ШАБЛОНЫ ============
+    if (showTemplatesDialog) {
+        AlertDialog(
+            onDismissRequest = { showTemplatesDialog = false },
+            title = { Text("Шаблоны приёмов пищи") },
+            text = {
+                if (templates.isEmpty()) {
+                    Text("Шаблонов пока нет. Сохрани приём пищи как шаблон, чтобы потом добавить его одним нажатием.")
+                } else {
+                    LazyColumn(Modifier.height(300.dp)) {
+                        items(templates) { template ->
+                            val items = parseTemplate(template.itemsJson)
+                            val totalCal = items.sumOf { it.cal }
+                            Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(template.name, fontWeight = FontWeight.Medium)
+                                        Text(
+                                            "${items.size} продукт(ов) · ${totalCal.roundToInt()} ккал",
+                                            style = MaterialTheme.typography.bodySmall
+                                        )
+                                    }
+                                    IconButton(onClick = { vm.deleteFoodTemplate(template) }) {
+                                        Icon(Icons.Default.Delete, contentDescription = "Удалить")
+                                    }
+                                }
+                                TextButton(onClick = {
+                                    showTemplatesDialog = false
+                                    val targetMeal = portionMeal
+                                    scope.launch {
+                                        items.forEach { item ->
+                                            vm.addFoodEntry(
+                                                FoodEntryEntity(
+                                                    date = System.currentTimeMillis(),
+                                                    mealType = targetMeal,
+                                                    productName = item.name,
+                                                    grams = item.grams,
+                                                    calories = item.cal,
+                                                    proteins = item.prot,
+                                                    fats = item.fat,
+                                                    carbs = item.carb,
+                                                    barcode = item.barcode
+                                                )
+                                            )
+                                        }
+                                    }
+                                    Toast.makeText(
+                                        context,
+                                        "Добавлено ${items.size} продуктов",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }) { Text("Применить") }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton({ showTemplatesDialog = false }) { Text("Закрыть") } }
+        )
+    }
+
+    // ============ СОХРАНЕНИЕ ШАБЛОНА ============
+    val templateMeal = saveTemplateFor
+    if (templateMeal != null) {
+        SaveTemplateDialog(
+            mealEntries = foodEntries.filter { it.mealType == templateMeal },
+            onDismiss = { saveTemplateFor = null },
+            onSave = { name ->
+                val entries = foodEntries.filter { it.mealType == templateMeal }
+                val items = entries.map {
+                    TemplateItem(
+                        name = it.productName,
+                        grams = it.grams,
+                        cal = it.calories,
+                        prot = it.proteins,
+                        fat = it.fats,
+                        carb = it.carbs,
+                        barcode = it.barcode
+                    )
+                }
+                val json = Gson().toJson(items)
+                vm.saveFoodTemplate(name, templateMeal, json)
+                Toast.makeText(context, "✅ Шаблон сохранён", Toast.LENGTH_SHORT).show()
+                saveTemplateFor = null
             }
         )
     }
@@ -401,27 +509,67 @@ fun NutritionScreen(vm: CoachViewModel, profile: ProfileEntity) {
                 vm.saveUserProduct(savedProduct)
 
                 val factor = grams / 100.0
-                val entry = FoodEntryEntity(
-                    date = System.currentTimeMillis(),
-                    mealType = portionMeal,
-                    productName = savedProduct.name,
-                    grams = grams,
-                    calories = savedProduct.caloriesPer100g * factor,
-                    proteins = savedProduct.proteinsPer100g * factor,
-                    fats = savedProduct.fatsPer100g * factor,
-                    carbs = savedProduct.carbsPer100g * factor,
-                    barcode = barcode
+                vm.addFoodEntry(
+                    FoodEntryEntity(
+                        date = System.currentTimeMillis(),
+                        mealType = portionMeal,
+                        productName = savedProduct.name,
+                        grams = grams,
+                        calories = savedProduct.caloriesPer100g * factor,
+                        proteins = savedProduct.proteinsPer100g * factor,
+                        fats = savedProduct.fatsPer100g * factor,
+                        carbs = savedProduct.carbsPer100g * factor,
+                        barcode = barcode
+                    )
                 )
-                vm.addFoodEntry(entry)
                 showManualDialog = false
             }
         )
     }
 }
 
-// ============================================================
-// ДИАЛОГ ПОРЦИИ (с избранным)
-// ============================================================
+private fun parseTemplate(json: String): List<TemplateItem> {
+    return try {
+        val type = object : TypeToken<List<TemplateItem>>() {}.type
+        Gson().fromJson<List<TemplateItem>>(json, type) ?: emptyList()
+    } catch (_: Exception) {
+        emptyList()
+    }
+}
+
+@Composable
+private fun SaveTemplateDialog(
+    mealEntries: List<FoodEntryEntity>,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit
+) {
+    var name by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Сохранить как шаблон") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "Будут сохранены ${mealEntries.size} продукт(ов) этого приёма пищи.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Название шаблона") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                if (name.isNotBlank()) onSave(name.trim())
+            }) { Text("Сохранить") }
+        },
+        dismissButton = { TextButton(onDismiss) { Text("Отмена") } }
+    )
+}
 
 @Composable
 fun PortionDialog(
@@ -483,10 +631,6 @@ fun PortionDialog(
         dismissButton = { TextButton(onDismiss) { Text("Отмена") } }
     )
 }
-
-// ============================================================
-// ПОИСК
-// ============================================================
 
 @Composable
 fun SearchFoodDialog(
@@ -551,10 +695,6 @@ fun SearchFoodDialog(
         confirmButton = { TextButton(onDismiss) { Text("Закрыть") } }
     )
 }
-
-// ============================================================
-// РУЧНОЙ ВВОД (с чекбоксом «в избранное»)
-// ============================================================
 
 @Composable
 fun ManualFoodDialog(
