@@ -193,3 +193,48 @@ fun WeeklyReportScreen(vm: CoachViewModel, onBack: () -> Unit) {
             achievementsThisWeek.forEach { ach ->
                 Card(Modifier.fillMaxWidth()) {
                     Text(ach.code, Modifier.padding(10.dp))
+                }
+            }
+        }
+
+        // Food
+        if (foodEntriesThisWeek.isNotEmpty()) {
+            val entriesByDay = foodEntriesThisWeek.groupBy {
+                val c = Calendar.getInstance().apply { timeInMillis = it.date }
+                c.set(Calendar.HOUR_OF_DAY, 0); c.set(Calendar.MINUTE, 0)
+                c.set(Calendar.SECOND, 0); c.set(Calendar.MILLISECOND, 0)
+                c.timeInMillis
+            }
+            val avgCal = entriesByDay.values.map { it.sumOf { e -> e.calories } }.average()
+            val avgProt = entriesByDay.values.map { it.sumOf { e -> e.proteins } }.average()
+
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("🍽 Питание", fontWeight = FontWeight.Medium)
+                    Text("Дней с записями: ${entriesByDay.size}")
+                    Text("Средние калории: ${avgCal.toInt()} ккал/день")
+                    Text("Средние белки: ${avgProt.toInt()} г/день")
+                }
+            }
+        }
+
+        // Water
+        if (waterThisWeek.isNotEmpty()) {
+            val avgWater = waterThisWeek.map { it.totalMl }.average()
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp)) {
+                    Text("💧 Вода", fontWeight = FontWeight.Medium)
+                    Text("Среднее: ${avgWater.toInt()} мл/день")
+                }
+            }
+        }
+
+        // Muscle map
+        if (weekLoad.isNotEmpty()) {
+            Text("Карта нагрузки", style = MaterialTheme.typography.titleMedium)
+            MuscleMap(loadByGroup = weekLoad)
+        }
+
+        Spacer(Modifier.height(24.dp))
+    }
+}
