@@ -23,6 +23,7 @@ import com.example.coach.domain.Periodization
 import com.example.coach.domain.Phase
 import com.example.coach.domain.TdeeEngine
 import com.example.coach.widget.TrainerWidget
+import com.example.coach.data.db.CheckInEntity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -52,6 +53,8 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
     val achievements = db.achievement().flowAll()
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val setLogs = db.setLog().flowAll()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val checkIns = db.checkInDao().flowRecent()
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val currentDays = program.flatMapLatest { p ->
@@ -409,6 +412,67 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
 
     fun saveUserProduct(product: FoodProductEntity) {
         viewModelScope.launch { db.foodDao().insertProduct(product) }
+    }
+        // ============================ ЧЕК-ИН ============================
+
+    fun saveCheckIn(
+        sleepHours: Double, sleepQuality: Int, wellbeing: Int,
+        soreness: Int, stress: Int
+    ) {
+        viewModelScope.launch {
+            val cal = Calendar.getInstance()
+            cal.set(Calendar.HOUR_OF_DAY, 0); cal.set(Calendar.MINUTE, 0)
+            cal.set(Calendar.SECOND, 0); cal.set(Calendar.MILLISECOND, 0)
+            val today = cal.timeInMillis
+
+            val readiness = calcReadiness(sleepHours, sleepQuality, wellbeing, soreness, stress)
+            db.checkInDao().save(
+                CheckInEntity(
+                    date = today,
+                    sleepHours = sleepHours,
+                    sleepQuality = sleepQuality,
+                    wellbeing = wellbeing,
+                    soreness = soreness,
+                    stress = stress,
+                    readiness = readiness
+                )
+            )
+        }
+    }
+
+    private fun calcReadiness(
+        sleepHours: Double, sleepQuality: Int,
+        wellbeing: Int, soreness: Int, stress: Int
+    ): Int {
+        val sleepScore = when {
+            sleepHours < 4 -> 20.0
+            sleepHours < 5 -> 40.0
+            sleepHours < 6 -> 60.0
+            sleepHours < 7 -> 80.0
+            sleepHours <= 9 -> 100.0
+            else -> 85.0
+        }
+        val qualityScore = (sleepQuality - 1) * 25.0
+        val wellScore = (wellbeing - 1) * 25.0
+        val sorenessScore = (soreness - 1) * 25.0
+        val stressScore = (stress - 1) * 25.0
+        return (0.35 * sleepScore + 0.15 * qualityScore +
+            0.20 * wellScore + 0.15 * sorenessScore + 0.15 * stressScore)
+            .toInt().coerceIn(0, 100)
+    }
+
+    suspend fun hasCheckInToday(): Boolean {
+        val cal = Calendar.getInstance()
+        cal.set(Calendar.HOUR_OF_DAY, 0); cal.set(Calendar.MINUTE, 0)
+        cal.set(Calendar.SECOND, 0); cal.set(Calendar.MILLISECOND, 0)
+        return db.checkInDao().getForDay(cal.timeInMillis) != null
+    }
+
+    suspend fun todayCheckIn(): CheckInEntity? {
+        val cal = Calendar.getInstance()
+        cal.set(Calendar.HOUR_OF_DAY, 0); cal.set(Calendar.MINUTE, 0)
+        cal.set(Calendar.SECOND, 0); cal.set(Calendar.MILLISECOND, 0)
+        return db.checkInDao().getForDay(cal.timeInMillis)
     }
 }
 
