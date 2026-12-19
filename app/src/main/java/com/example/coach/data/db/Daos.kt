@@ -111,6 +111,9 @@ interface FoodDao {
     @Query("SELECT * FROM food_entry WHERE date >= :dayStart AND date < :dayEnd ORDER BY id ASC")
     fun flowForDay(dayStart: Long, dayEnd: Long): Flow<List<FoodEntryEntity>>
 
+    @Query("SELECT * FROM food_entry ORDER BY date DESC")
+    fun flowAllEntries(): Flow<List<FoodEntryEntity>>
+
     @Insert suspend fun insertEntry(entry: FoodEntryEntity)
     @Insert suspend fun insertEntries(list: List<FoodEntryEntity>)
 
@@ -166,6 +169,9 @@ interface WaterDao {
 
     @Query("SELECT * FROM water_log WHERE date = :date LIMIT 1")
     suspend fun getForDay(date: Long): WaterLogEntity?
+
+    @Query("SELECT * FROM water_log ORDER BY date ASC")
+    fun flowAll(): Flow<List<WaterLogEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun save(log: WaterLogEntity)
