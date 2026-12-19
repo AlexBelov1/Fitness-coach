@@ -44,6 +44,8 @@ fun ProfileScreen(vm: CoachViewModel) {
     val dateFmt = remember { SimpleDateFormat("dd.MM.yy", Locale.getDefault()) }
 
     var showEditQuestionnaire by remember { mutableStateOf(false) }
+    var showWeeklyReport by remember { mutableStateOf(false) }
+
     if (showEditQuestionnaire) {
         OnboardingScreen(
             vm = vm,
@@ -51,6 +53,10 @@ fun ProfileScreen(vm: CoachViewModel) {
             editMode = true,
             onDone = { showEditQuestionnaire = false }
         )
+        return
+    }
+    if (showWeeklyReport) {
+        WeeklyReportScreen(vm = vm, onBack = { showWeeklyReport = false })
         return
     }
 
@@ -76,7 +82,11 @@ fun ProfileScreen(vm: CoachViewModel) {
     ) {
         Text("Профиль", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
 
-        // --- Кнопка редактирования анкеты ---
+        Button(
+            onClick = { showWeeklyReport = true },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("📊 Недельный отчёт") }
+
         Button(
             onClick = { showEditQuestionnaire = true },
             modifier = Modifier.fillMaxWidth()
@@ -118,9 +128,7 @@ fun ProfileScreen(vm: CoachViewModel) {
                 points = weights.map {
                     ChartPoint(it.weightKg.toFloat(), dateFmt.format(Date(it.date)))
                 },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(150.dp),
+                modifier = Modifier.fillMaxWidth().height(150.dp),
                 yFormatter = { "%.1f".format(it) }
             )
         }
@@ -138,9 +146,7 @@ fun ProfileScreen(vm: CoachViewModel) {
                 val isTime = ExerciseLibrary.isTimeBased(name)
                 Card(Modifier.fillMaxWidth()) {
                     Row(
-                        Modifier
-                            .padding(10.dp)
-                            .fillMaxWidth(),
+                        Modifier.padding(10.dp).fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -156,7 +162,7 @@ fun ProfileScreen(vm: CoachViewModel) {
             }
         }
 
-        // --- Замеры ---
+        // --- Замеры: последние ---
         if (measurements.isNotEmpty()) {
             Text("Последние замеры", style = MaterialTheme.typography.titleMedium)
             measurements.take(3).forEach { m ->
@@ -172,8 +178,69 @@ fun ProfileScreen(vm: CoachViewModel) {
                     }
                 }
             }
+
+            // --- Графики замеров ---
+            Text("Графики замеров", style = MaterialTheme.typography.titleMedium)
+
+            MeasurementChart("Грудь, см",
+                measurements.mapNotNull { m -> m.chestCm?.let { m.date to it } })
+
+            MeasurementChart("Талия, см",
+                measurements.mapNotNull { m -> m.waistCm?.let { m.date to it } })
+
+            MeasurementChart("Бёдра (обхват), см",
+                measurements.mapNotNull { m -> m.hipCm?.let { m.date to it } })
+
+            MeasurementChart("Бицепс (среднее), см",
+                measurements.mapNotNull { m ->
+                    val l = m.leftArmCm; val r = m.rightArmCm
+                    when {
+                        l != null && r != null -> m.date to (l + r) / 2.0
+                        l != null -> m.date to l
+                        r != null -> m.date to r
+                        else -> null
+                    }
+                })
+
+            MeasurementChart("Предплечье (среднее), см",
+                measurements.mapNotNull { m ->
+                    val l = m.leftForearmCm; val r = m.rightForearmCm
+                    when {
+                        l != null && r != null -> m.date to (l + r) / 2.0
+                        l != null -> m.date to l
+                        r != null -> m.date to r
+                        else -> null
+                    }
+                })
+
+            MeasurementChart("Бедро (среднее), см",
+                measurements.mapNotNull { m ->
+                    val l = m.leftThighCm; val r = m.rightThighCm
+                    when {
+                        l != null && r != null -> m.date to (l + r) / 2.0
+                        l != null -> m.date to l
+                        r != null -> m.date to r
+                        else -> null
+                    }
+                })
         }
 
         Spacer(Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun MeasurementChart(title: String, entries: List<Pair<Long, Double>>) {
+    if (entries.isEmpty()) return
+    val dateFmt = remember { SimpleDateFormat("dd.MM", Locale.getDefault()) }
+    Column {
+        Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+        LineChart(
+            points = entries.sortedBy { it.first }.map { (date, value) ->
+                ChartPoint(value.toFloat(), dateFmt.format(Date(date)))
+            },
+            modifier = Modifier.fillMaxWidth().height(120.dp),
+            yFormatter = { "%.1f".format(it) }
+        )
     }
 }
