@@ -47,4 +47,6 @@ dependencies {
     implementation("com.squareup.retrofit2:converter-gson:2.9.0")
     implementation("com.google.android.gms:play-services-mlkit-barcode-scanning:18.3.1")
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
+        // Health Connect
+    implementation("androidx.health.connect:connect-client:1.1.0-alpha11")
 }
