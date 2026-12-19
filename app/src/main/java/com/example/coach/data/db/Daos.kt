@@ -179,3 +179,19 @@ interface WaterDao {
     @Query("SELECT * FROM water_log ORDER BY date ASC") suspend fun all(): List<WaterLogEntity>
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertAll(list: List<WaterLogEntity>)
 }
+
+@Dao
+interface FoodTemplateDao {
+    @Query("SELECT * FROM food_template ORDER BY id DESC")
+    fun flowAll(): Flow<List<FoodTemplateEntity>>
+
+    @Insert suspend fun insert(t: FoodTemplateEntity)
+
+    @Delete suspend fun delete(t: FoodTemplateEntity)
+
+    @Query("SELECT * FROM food_template ORDER BY id DESC")
+    suspend fun all(): List<FoodTemplateEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(list: List<FoodTemplateEntity>)
+}
