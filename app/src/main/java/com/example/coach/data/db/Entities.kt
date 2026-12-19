@@ -163,3 +163,13 @@ data class FoodEntryEntity(
     val carbs: Double,
     val barcode: String? = null
 )
+@Entity(tableName = "check_in")
+data class CheckInEntity(
+    @PrimaryKey val date: Long,
+    val sleepHours: Double,
+    val sleepQuality: Int,
+    val wellbeing: Int,
+    val soreness: Int,
+    val stress: Int,
+    val readiness: Int
+)
