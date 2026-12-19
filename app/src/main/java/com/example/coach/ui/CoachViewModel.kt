@@ -21,6 +21,7 @@ import com.example.coach.data.db.SetLogEntity
 import com.example.coach.data.db.WaterLogEntity
 import com.example.coach.data.db.WeightLogEntity
 import com.example.coach.data.db.WorkoutDayEntity
+import com.example.coach.data.HealthConnectRepository
 import com.example.coach.domain.AchievementEngine
 import com.example.coach.domain.Periodization
 import com.example.coach.domain.Phase
@@ -41,6 +42,7 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
 
     private val db = AppDatabase.get(app)
     private val foodRepository = FoodRepository(db, ApiClient.api)
+        private val healthRepo = HealthConnectRepository(app)
 
     val profile = db.profile().flow()
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -518,6 +520,37 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
         val data = BackupManager.fromJson(json) ?: return false
         return BackupManager.importData(db, data)
     }
+        // ============================ HEALTH CONNECT ============================
+
+    fun isHealthConnectAvailable(): Boolean = healthRepo.isAvailable()
+
+    fun healthConnectPermissions(): Set<String> = healthRepo.getRequiredPermissions()
+
+    suspend fun hasHealthConnectPermissions(): Boolean = healthRepo.hasAllPermissions()
+
+    /** Читает вес из Health Connect и сохраняет в профиль, если он изменился. */
+    suspend fun syncWeightFromHealthConnect(): Boolean {
+        val weight = healthRepo.readLatestWeight() ?: return false
+        val current = db.profile().get() ?: return false
+        if (kotlin.math.abs(current.weightKg - weight) > 0.05) {
+            db.profile().save(current.copy(weightKg = weight))
+            db.weightLog().insert(
+                WeightLogEntity(date = System.currentTimeMillis(), weightKg = weight)
+            )
+            return true
+        }
+        return false
+    }
+
+    /** Записывает текущий вес из профиля в Health Connect. */
+    suspend fun writeWeightToHealthConnect() {
+        val p = db.profile().get() ?: return
+        healthRepo.writeWeight(p.weightKg)
+    }
+
+    suspend fun readStepsFromHealthConnect(): Int = healthRepo.readTodaySteps()
+
+    suspend fun readSleepFromHealthConnect(): Double? = healthRepo.readLastNightSleepHours()
 }
 
 data class WorkoutSummary(
