@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.coach.data.ApiClient
 import com.example.coach.data.ExerciseLibrary
 import com.example.coach.data.FoodRepository
+import com.example.coach.data.BackupManager
 import com.example.coach.data.db.AppDatabase
 import com.example.coach.data.db.ExerciseEntity
 import com.example.coach.data.db.FoodEntryEntity
@@ -438,6 +439,17 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setProductFavorite(barcode: String, fav: Boolean) {
         viewModelScope.launch { db.foodDao().setFavorite(barcode, fav) }
+    }
+        // ============================ ЭКСПОРТ / ИМПОРТ ============================
+
+    suspend fun exportAllData(): String {
+        val data = BackupManager.exportData(db)
+        return BackupManager.toJson(data)
+    }
+
+    suspend fun importAllData(json: String): Boolean {
+        val data = BackupManager.fromJson(json) ?: return false
+        return BackupManager.importData(db, data)
     }
     }
         // ============================ ЧЕК-ИН ============================
