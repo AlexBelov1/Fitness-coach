@@ -18,13 +18,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -47,7 +48,6 @@ import com.example.coach.data.db.FoodEntryEntity
 import com.example.coach.data.db.FoodProductEntity
 import com.example.coach.data.db.ProfileEntity
 import com.example.coach.ui.CoachViewModel
-import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -73,6 +73,9 @@ fun NutritionScreen(vm: CoachViewModel, profile: ProfileEntity) {
 
     val foodEntries by vm.foodEntriesForDay(dayStart)
         .collectAsStateWithLifecycle(initialValue = emptyList())
+    val waterLog by vm.waterForDay(dayStart)
+        .collectAsStateWithLifecycle(initialValue = null)
+    val favorites by vm.favoriteProducts.collectAsStateWithLifecycle()
 
     // Цели КБЖУ
     val tdee = vm.estimateTdee(p)
@@ -86,26 +89,62 @@ fun NutritionScreen(vm: CoachViewModel, profile: ProfileEntity) {
     val totalFat = foodEntries.sumOf { it.fats }
     val totalCarb = foodEntries.sumOf { it.carbs }
 
-    // Состояния диалогов
+    val waterToday = waterLog?.totalMl ?: 0
+    val waterGoal = p.waterGoalMl
+
+    // Состояния
     var addDialogMeal by remember { mutableStateOf<String?>(null) }
     var showScannerLoading by remember { mutableStateOf(false) }
     var portionProduct by remember { mutableStateOf<FoodProductEntity?>(null) }
     var portionMeal by remember { mutableStateOf("lunch") }
     var showSearchDialog by remember { mutableStateOf(false) }
     var showManualDialog by remember { mutableStateOf(false) }
+    var showFavoritesDialog by remember { mutableStateOf(false) }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Text(
-            "Дневник питания",
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold
-        )
+        Text("Дневник питания", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text(dateFmt.format(Date(dayStart)), style = MaterialTheme.typography.bodySmall)
 
-        // --- Сводка дня ---
+        // --- ВОДА ---
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("💧 Вода", fontWeight = FontWeight.Medium)
+                    Text("$waterToday / $waterGoal мл", style = MaterialTheme.typography.bodySmall)
+                }
+                val fraction = (waterToday.toFloat() / waterGoal.coerceAtLeast(1)).coerceIn(0f, 1f)
+                LinearProgressIndicator(
+                    progress = { fraction },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedButton(
+                        onClick = { vm.addWater(dayStart, 250) },
+                        modifier = Modifier.weight(1f)
+                    ) { Text("+250 мл") }
+                    OutlinedButton(
+                        onClick = { vm.addWater(dayStart, 500) },
+                        modifier = Modifier.weight(1f)
+                    ) { Text("+500 мл") }
+                    OutlinedButton(
+                        onClick = {
+                            if (waterToday >= 250) vm.addWater(dayStart, -250)
+                        },
+                        enabled = waterToday >= 250,
+                        modifier = Modifier.weight(1f)
+                    ) { Text("−250") }
+                }
+            }
+        }
+
+        // --- СВОДКА ДНЯ ---
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Съедено за день", fontWeight = FontWeight.Medium)
@@ -116,7 +155,7 @@ fun NutritionScreen(vm: CoachViewModel, profile: ProfileEntity) {
             }
         }
 
-        // --- Приёмы пищи ---
+        // --- ПРИЁМЫ ПИЩИ ---
         val mealTypes = listOf(
             "breakfast" to "Завтрак",
             "lunch" to "Обед",
@@ -198,7 +237,7 @@ fun NutritionScreen(vm: CoachViewModel, profile: ProfileEntity) {
                                         } else {
                                             Toast.makeText(
                                                 context,
-                                                "Продукт не найден в базе (штрих-код $raw)",
+                                                "Продукт не найден (штрих-код $raw)",
                                                 Toast.LENGTH_LONG
                                             ).show()
                                         }
@@ -207,9 +246,7 @@ fun NutritionScreen(vm: CoachViewModel, profile: ProfileEntity) {
                                 .addOnFailureListener { e ->
                                     showScannerLoading = false
                                     Toast.makeText(
-                                        context,
-                                        "Ошибка сканирования: ${e.message}",
-                                        Toast.LENGTH_SHORT
+                                        context, "Ошибка: ${e.message}", Toast.LENGTH_SHORT
                                     ).show()
                                 }
                         },
@@ -219,12 +256,20 @@ fun NutritionScreen(vm: CoachViewModel, profile: ProfileEntity) {
                     OutlinedButton(
                         onClick = {
                             addDialogMeal = null
-                            showSearchDialog = true
-                            // Запомним mealType, чтобы потом знать куда добавлять
                             portionMeal = mealType
+                            showSearchDialog = true
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("🔍 Найти по названию") }
+
+                    OutlinedButton(
+                        onClick = {
+                            addDialogMeal = null
+                            portionMeal = mealType
+                            showFavoritesDialog = true
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("⭐ Избранное (${favorites.size})") }
 
                     OutlinedButton(
                         onClick = {
@@ -236,9 +281,7 @@ fun NutritionScreen(vm: CoachViewModel, profile: ProfileEntity) {
                     ) { Text("✏️ Ввести вручную") }
                 }
             },
-            confirmButton = {
-                TextButton({ addDialogMeal = null }) { Text("Отмена") }
-            }
+            confirmButton = { TextButton({ addDialogMeal = null }) { Text("Отмена") } }
         )
     }
 
@@ -251,19 +294,22 @@ fun NutritionScreen(vm: CoachViewModel, profile: ProfileEntity) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator()
                     Spacer(Modifier.width(12.dp))
-                    Text("Ищем продукт по штрих-коду…")
+                    Text("Ищем продукт…")
                 }
             },
             confirmButton = {}
         )
     }
 
-    // ============ ДИАЛОГ ПОРЦИИ (после сканирования / поиска) ============
+    // ============ ДИАЛОГ ПОРЦИИ ============
     val pp = portionProduct
     if (pp != null) {
+        val isFav = favorites.any { it.barcode == pp.barcode }
         PortionDialog(
             product = pp,
             initialGrams = pp.servingSizeG ?: 100.0,
+            isFavorite = isFav,
+            onToggleFavorite = { vm.setProductFavorite(pp.barcode, !isFav) },
             onDismiss = { portionProduct = null },
             onConfirm = { grams ->
                 val factor = grams / 100.0
@@ -296,17 +342,64 @@ fun NutritionScreen(vm: CoachViewModel, profile: ProfileEntity) {
         )
     }
 
-    // ============ ДИАЛОГ РУЧНОГО ВВОДА ============
+    // ============ ДИАЛОГ ИЗБРАННЫХ ============
+    if (showFavoritesDialog) {
+        AlertDialog(
+            onDismissRequest = { showFavoritesDialog = false },
+            title = { Text("Избранные продукты") },
+            text = {
+                if (favorites.isEmpty()) {
+                    Text("Пока ничего не добавлено в избранное. Открой любой продукт и нажми ⭐.")
+                } else {
+                    LazyColumn(Modifier.height(300.dp)) {
+                        items(favorites) { product ->
+                            Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(product.name, fontWeight = FontWeight.Medium)
+                                        Text(
+                                            "${product.caloriesPer100g.roundToInt()} ккал/100г",
+                                            style = MaterialTheme.typography.bodySmall
+                                        )
+                                    }
+                                    IconButton(onClick = {
+                                        vm.setProductFavorite(product.barcode, false)
+                                    }) {
+                                        Icon(Icons.Default.Star, contentDescription = "Убрать")
+                                    }
+                                }
+                                TextButton(onClick = {
+                                    showFavoritesDialog = false
+                                    portionProduct = product
+                                }) { Text("Добавить в приём пищи") }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton({ showFavoritesDialog = false }) { Text("Закрыть") }
+            }
+        )
+    }
+
+    // ============ РУЧНОЙ ВВОД ============
     if (showManualDialog) {
         ManualFoodDialog(
             onDismiss = { showManualDialog = false },
-            onSave = { product, grams ->
-                // Сохраняем продукт в базу (для повторного использования)
+            onSave = { product, grams, saveToFav ->
                 val barcode = "manual_${System.currentTimeMillis()}"
-                val savedProduct = product.copy(barcode = barcode, isUserCreated = true)
+                val savedProduct = product.copy(
+                    barcode = barcode,
+                    isUserCreated = true,
+                    isFavorite = saveToFav
+                )
                 vm.saveUserProduct(savedProduct)
 
-                // И добавляем в дневник
                 val factor = grams / 100.0
                 val entry = FoodEntryEntity(
                     date = System.currentTimeMillis(),
@@ -327,13 +420,15 @@ fun NutritionScreen(vm: CoachViewModel, profile: ProfileEntity) {
 }
 
 // ============================================================
-// ПОРЦИЯ
+// ДИАЛОГ ПОРЦИИ (с избранным)
 // ============================================================
 
 @Composable
 fun PortionDialog(
     product: FoodProductEntity,
     initialGrams: Double,
+    isFavorite: Boolean,
+    onToggleFavorite: () -> Unit,
     onDismiss: () -> Unit,
     onConfirm: (Double) -> Unit
 ) {
@@ -343,12 +438,22 @@ fun PortionDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(product.name) },
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(product.name, modifier = Modifier.weight(1f))
+                IconButton(onClick = onToggleFavorite) {
+                    Icon(
+                        Icons.Default.Star,
+                        contentDescription = "В избранное",
+                        tint = if (isFavorite) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                product.brand?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall)
-                }
+                product.brand?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                 Text("На 100 г: ${product.caloriesPer100g.roundToInt()} ккал",
                     style = MaterialTheme.typography.bodySmall)
 
@@ -373,13 +478,9 @@ fun PortionDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = {
-                if (grams > 0) onConfirm(grams)
-            }) { Text("Добавить") }
+            TextButton(onClick = { if (grams > 0) onConfirm(grams) }) { Text("Добавить") }
         },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Отмена") }
-        }
+        dismissButton = { TextButton(onDismiss) { Text("Отмена") } }
     )
 }
 
@@ -414,16 +515,13 @@ fun SearchFoodDialog(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
-                        value = query,
-                        onValueChange = { query = it },
-                        label = { Text("Название") },
-                        singleLine = true,
+                        value = query, onValueChange = { query = it },
+                        label = { Text("Название") }, singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
                     Spacer(Modifier.width(8.dp))
-                    Button(onClick = { doSearch() }) { Text("Найти") }
+                    Button({ doSearch() }) { Text("Найти") }
                 }
-
                 if (loading) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator()
@@ -431,22 +529,17 @@ fun SearchFoodDialog(
                         Text("Поиск…")
                     }
                 }
-
                 if (results.isNotEmpty()) {
                     LazyColumn(Modifier.height(240.dp)) {
                         items(results) { product ->
-                            Column(
-                                Modifier.fillMaxWidth().padding(vertical = 6.dp)
-                            ) {
+                            Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
                                 Text(product.name, fontWeight = FontWeight.Medium)
                                 Text(
                                     "${product.caloriesPer100g.roundToInt()} ккал/100г" +
                                         (product.brand?.let { " · $it" } ?: ""),
                                     style = MaterialTheme.typography.bodySmall
                                 )
-                                TextButton(onClick = { onPick(product) }) {
-                                    Text("Выбрать")
-                                }
+                                TextButton({ onPick(product) }) { Text("Выбрать") }
                             }
                         }
                     }
@@ -455,20 +548,18 @@ fun SearchFoodDialog(
                 }
             }
         },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Закрыть") }
-        }
+        confirmButton = { TextButton(onDismiss) { Text("Закрыть") } }
     )
 }
 
 // ============================================================
-// РУЧНОЙ ВВОД
+// РУЧНОЙ ВВОД (с чекбоксом «в избранное»)
 // ============================================================
 
 @Composable
 fun ManualFoodDialog(
     onDismiss: () -> Unit,
-    onSave: (FoodProductEntity, Double) -> Unit
+    onSave: (FoodProductEntity, Double, Boolean) -> Unit
 ) {
     var name by remember { mutableStateOf("") }
     var cal by remember { mutableStateOf("") }
@@ -476,59 +567,43 @@ fun ManualFoodDialog(
     var fat by remember { mutableStateOf("") }
     var carb by remember { mutableStateOf("") }
     var grams by remember { mutableStateOf("100") }
+    var saveToFav by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Новый продукт") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Название") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = cal,
-                    onValueChange = { cal = it.filter { c -> c.isDigit() || c == '.' } },
-                    label = { Text("Калории на 100 г") },
-                    singleLine = true,
+                OutlinedTextField(name, { name = it }, label = { Text("Название") },
+                    singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(cal, { cal = it.filter { c -> c.isDigit() || c == '.' } },
+                    label = { Text("Калории на 100 г") }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = prot,
-                    onValueChange = { prot = it.filter { c -> c.isDigit() || c == '.' } },
-                    label = { Text("Белки на 100 г") },
-                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(prot, { prot = it.filter { c -> c.isDigit() || c == '.' } },
+                    label = { Text("Белки на 100 г") }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = fat,
-                    onValueChange = { fat = it.filter { c -> c.isDigit() || c == '.' } },
-                    label = { Text("Жиры на 100 г") },
-                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(fat, { fat = it.filter { c -> c.isDigit() || c == '.' } },
+                    label = { Text("Жиры на 100 г") }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = carb,
-                    onValueChange = { carb = it.filter { c -> c.isDigit() || c == '.' } },
-                    label = { Text("Углеводы на 100 г") },
-                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(carb, { carb = it.filter { c -> c.isDigit() || c == '.' } },
+                    label = { Text("Углеводы на 100 г") }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = grams,
-                    onValueChange = { grams = it.filter { c -> c.isDigit() || c == '.' } },
-                    label = { Text("Порция, г") },
-                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(grams, { grams = it.filter { c -> c.isDigit() || c == '.' } },
+                    label = { Text("Порция, г") }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth()
-                )
+                    modifier = Modifier.fillMaxWidth())
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.Checkbox(
+                        checked = saveToFav,
+                        onCheckedChange = { saveToFav = it }
+                    )
+                    Text("⭐ Добавить в избранное")
+                }
             }
         },
         confirmButton = {
@@ -549,12 +624,10 @@ fun ManualFoodDialog(
                         carbsPer100g = carbV,
                         isUserCreated = true
                     )
-                    onSave(product, g)
+                    onSave(product, g, saveToFav)
                 }
             }) { Text("Сохранить") }
         },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Отмена") }
-        }
+        dismissButton = { TextButton(onDismiss) { Text("Отмена") } }
     )
 }
