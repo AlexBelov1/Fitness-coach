@@ -1,5 +1,6 @@
 package com.example.coach.data
 
+import androidx.health.connect.client.records.metadata.manualEntry
 import android.content.Context
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.permission.HealthPermission
