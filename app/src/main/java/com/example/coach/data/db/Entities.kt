@@ -179,3 +179,10 @@ data class WaterLogEntity(
     @PrimaryKey val date: Long,
     val totalMl: Int
 )
+@Entity(tableName = "food_template")
+data class FoodTemplateEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val mealType: String,
+    val itemsJson: String
+)
