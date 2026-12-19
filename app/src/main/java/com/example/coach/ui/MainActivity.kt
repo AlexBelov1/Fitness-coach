@@ -40,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -50,6 +51,7 @@ import com.example.coach.data.ExerciseLibrary
 import com.example.coach.data.db.ProfileEntity
 import com.example.coach.service.ReminderScheduler
 import com.example.coach.ui.screens.CalendarScreen
+import com.example.coach.ui.screens.CheckInScreen
 import com.example.coach.ui.screens.ExerciseLibraryScreen
 import com.example.coach.ui.screens.MoreScreen
 import com.example.coach.ui.screens.NutritionScreen
@@ -58,13 +60,13 @@ import com.example.coach.ui.screens.ProfileScreen
 import com.example.coach.ui.screens.ProgressScreen
 import com.example.coach.ui.screens.TrainerScreen
 import kotlinx.coroutines.launch
+import java.util.Calendar
 
 class MainActivity : ComponentActivity() {
     private val vm: CoachViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // ЗАГРУЖАЕМ БИБЛИОТЕКУ УПРАЖНЕНИЙ ИЗ assets/exercises.json
         ExerciseLibrary.init(this)
         ReminderScheduler.createChannel(this)
         setContent {
@@ -83,10 +85,40 @@ class MainActivity : ComponentActivity() {
                 if (p == null || !p.questionnaireCompleted) {
                     OnboardingScreen(vm, p)
                 } else {
-                    AppShell(vm, p)
+                    AppShellWithCheckIn(vm, p)
                 }
             }
         }
+    }
+}
+
+@Composable
+fun AppShellWithCheckIn(vm: CoachViewModel, profile: ProfileEntity) {
+    var showCheckIn by remember { mutableStateOf<Boolean?>(null) }
+    var existingReadiness by remember { mutableStateOf<Int?>(null) }
+
+    LaunchedEffect(Unit) {
+        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        val has = vm.hasCheckInToday()
+        val inMorningWindow = hour in 5..14
+        showCheckIn = !has && inMorningWindow
+        if (has) {
+            existingReadiness = vm.todayCheckIn()?.readiness
+        }
+    }
+
+    when (showCheckIn) {
+        null -> { /* loading, показываем пустоту */ }
+        true -> {
+            CheckInScreen(
+                existingReadiness = existingReadiness,
+                onDone = { showCheckIn = false },
+                onSave = { sleep, quality, well, soreness, stress ->
+                    vm.saveCheckIn(sleep, quality, well, soreness, stress)
+                }
+            )
+        }
+        else -> AppShell(vm, profile)
     }
 }
 
