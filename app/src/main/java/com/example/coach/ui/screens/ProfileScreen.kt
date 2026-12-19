@@ -12,8 +12,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -26,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.coach.data.ExerciseLibrary
+import com.example.coach.domain.OneRepMax
 import com.example.coach.ui.CoachViewModel
 import com.example.coach.ui.components.MuscleMap
 import java.text.SimpleDateFormat
@@ -45,12 +46,11 @@ fun ProfileScreen(vm: CoachViewModel) {
 
     var showEditQuestionnaire by remember { mutableStateOf(false) }
     var showWeeklyReport by remember { mutableStateOf(false) }
+    var selectedLift by remember { mutableStateOf("Приседания со штангой") }
 
     if (showEditQuestionnaire) {
         OnboardingScreen(
-            vm = vm,
-            existing = p,
-            editMode = true,
+            vm = vm, existing = p, editMode = true,
             onDone = { showEditQuestionnaire = false }
         )
         return
@@ -74,40 +74,24 @@ fun ProfileScreen(vm: CoachViewModel) {
     val firstWeight = weights.firstOrNull()?.weightKg
 
     Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Text("Профиль", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
 
-        Button(
-            onClick = { showWeeklyReport = true },
-            modifier = Modifier.fillMaxWidth()
-        ) { Text("📊 Недельный отчёт") }
-
-        Button(
-            onClick = { showEditQuestionnaire = true },
-            modifier = Modifier.fillMaxWidth()
-        ) { Text("📝 Редактировать анкету") }
+        Button({ showWeeklyReport = true }, Modifier.fillMaxWidth()) { Text("📊 Недельный отчёт") }
+        Button({ showEditQuestionnaire = true }, Modifier.fillMaxWidth()) { Text("📝 Редактировать анкету") }
 
         // --- Основные данные ---
         Card(Modifier.fillMaxWidth()) {
-            Column(
-                Modifier.padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Основные данные", fontWeight = FontWeight.Medium)
-                Text("Пол: ${if (p.gender == "MALE") "Мужской" else "Женский"}",
-                    style = MaterialTheme.typography.bodyMedium)
+                Text("Пол: ${if (p.gender == "MALE") "Мужской" else "Женский"}", style = MaterialTheme.typography.bodyMedium)
                 Text("Возраст: ${p.age}", style = MaterialTheme.typography.bodyMedium)
                 Text("Рост: ${p.heightCm} см", style = MaterialTheme.typography.bodyMedium)
-                Text("Текущий вес: ${"%.1f".format(p.weightKg)} кг",
-                    style = MaterialTheme.typography.bodyMedium)
+                Text("Текущий вес: ${"%.1f".format(p.weightKg)} кг", style = MaterialTheme.typography.bodyMedium)
                 firstWeight?.let {
-                    Text("Стартовый вес: ${"%.1f".format(it)} кг",
-                        style = MaterialTheme.typography.bodyMedium)
+                    Text("Стартовый вес: ${"%.1f".format(it)} кг", style = MaterialTheme.typography.bodyMedium)
                     val diff = p.weightKg - it
                     if (kotlin.math.abs(diff) > 0.1) {
                         Text(
@@ -125,21 +109,108 @@ fun ProfileScreen(vm: CoachViewModel) {
         if (weights.isNotEmpty()) {
             Text("Вес", style = MaterialTheme.typography.titleMedium)
             LineChart(
-                points = weights.map {
-                    ChartPoint(it.weightKg.toFloat(), dateFmt.format(Date(it.date)))
-                },
+                points = weights.map { ChartPoint(it.weightKg.toFloat(), dateFmt.format(Date(it.date))) },
                 modifier = Modifier.fillMaxWidth().height(150.dp),
                 yFormatter = { "%.1f".format(it) }
             )
         }
 
-        // --- Карта мышц за неделю ---
+        // --- ТРЕНД 1RM ПО КЛЮЧЕВЫМ УПРАЖНЕНИЯМ ---
+        if (setLogs.isNotEmpty()) {
+            Text("Тренд 1RM (расчётный максимум)", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Оценка по формуле Эпли. Показывает рост силы по ключевым упражнениям.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            val keyLifts = remember(setLogs) {
+                val candidates = listOf(
+                    "Приседания со штангой", "Жим лёжа", "Становая тяга",
+                    "Румынская тяга", "Жим стоя", "Тяга штанги в наклоне"
+                )
+                candidates.filter { name -> setLogs.any { it.exerciseName == name } }
+            }
+
+            if (keyLifts.isNotEmpty()) {
+                if (selectedLift !in keyLifts) selectedLift = keyLifts.first()
+
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    keyLifts.take(3).forEach { name ->
+                        FilterChip(
+                            selected = selectedLift == name,
+                            onClick = { selectedLift = name },
+                            label = {
+                                Text(
+                                    name.take(12).let { if (name.length > 12) "$it…" else it },
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                            }
+                        )
+                    }
+                }
+
+                val rmPoints = remember(setLogs, selectedLift) {
+                    setLogs.filter { it.exerciseName == selectedLift }
+                        .groupBy { it.entryId }
+                        .mapValues { (_, sets) ->
+                            sets.maxOfOrNull { OneRepMax.epley(it.weightKg, it.reps) } ?: 0.0
+                        }
+                        .entries
+                        .sortedBy { it.key }
+                        .mapIndexed { idx, (_, rm) -> ChartPoint(rm.toFloat(), "Т${idx + 1}") }
+                }
+
+                if (rmPoints.isNotEmpty()) {
+                    LineChart(
+                        points = rmPoints,
+                        modifier = Modifier.fillMaxWidth().height(160.dp),
+                        lineColor = MaterialTheme.colorScheme.tertiary,
+                        fillColor = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.15f),
+                        yFormatter = { "%.1f кг".format(it) }
+                    )
+
+                    // Последняя оценка и разница с первой
+                    val firstRm = rmPoints.first().value
+                    val lastRm = rmPoints.last().value
+                    val delta = lastRm - firstRm
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Текущий 1RM: ${"%.1f".format(lastRm)} кг", fontWeight = FontWeight.Medium)
+                            if (rmPoints.size > 1 && kotlin.math.abs(delta) > 0.1) {
+                                Text(
+                                    "Прогресс: ${"%+.1f".format(delta)} кг (${"%+.1f".format(delta / firstRm * 100)}%)",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (delta >= 0) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.error
+                                )
+                            }
+                            Text(
+                                "Замеров: ${rmPoints.size}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                } else {
+                    Text(
+                        "Пока нет данных по этому упражнению",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+        }
+
+        // --- Карта мышц ---
         if (weekLoad.isNotEmpty()) {
             Text("Нагрузка за неделю", style = MaterialTheme.typography.titleMedium)
             MuscleMap(loadByGroup = weekLoad)
         }
 
-        // --- Личные рекорды ---
+        // --- PR ---
         if (prs.isNotEmpty()) {
             Text("Личные рекорды", style = MaterialTheme.typography.titleMedium)
             prs.entries.sortedByDescending { it.value }.forEach { (name, value) ->
@@ -152,8 +223,7 @@ fun ProfileScreen(vm: CoachViewModel) {
                     ) {
                         Text(name, style = MaterialTheme.typography.bodyMedium)
                         Text(
-                            if (isTime) "${value.toInt()} сек"
-                            else "${"%.1f".format(value)} кг",
+                            if (isTime) "${value.toInt()} сек" else "${"%.1f".format(value)} кг",
                             fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.bodyMedium
                         )
@@ -162,14 +232,13 @@ fun ProfileScreen(vm: CoachViewModel) {
             }
         }
 
-        // --- Замеры: последние ---
+        // --- Замеры ---
         if (measurements.isNotEmpty()) {
             Text("Последние замеры", style = MaterialTheme.typography.titleMedium)
             measurements.take(3).forEach { m ->
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(10.dp)) {
-                        Text(dateFmt.format(Date(m.date)),
-                            style = MaterialTheme.typography.labelMedium)
+                        Text(dateFmt.format(Date(m.date)), style = MaterialTheme.typography.labelMedium)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             m.chestCm?.let { Text("Грудь: $it", style = MaterialTheme.typography.bodySmall) }
                             m.waistCm?.let { Text("Талия: $it", style = MaterialTheme.typography.bodySmall) }
@@ -179,50 +248,37 @@ fun ProfileScreen(vm: CoachViewModel) {
                 }
             }
 
-            // --- Графики замеров ---
             Text("Графики замеров", style = MaterialTheme.typography.titleMedium)
-
-            MeasurementChart("Грудь, см",
-                measurements.mapNotNull { m -> m.chestCm?.let { m.date to it } })
-
-            MeasurementChart("Талия, см",
-                measurements.mapNotNull { m -> m.waistCm?.let { m.date to it } })
-
-            MeasurementChart("Бёдра (обхват), см",
-                measurements.mapNotNull { m -> m.hipCm?.let { m.date to it } })
-
-            MeasurementChart("Бицепс (среднее), см",
-                measurements.mapNotNull { m ->
-                    val l = m.leftArmCm; val r = m.rightArmCm
-                    when {
-                        l != null && r != null -> m.date to (l + r) / 2.0
-                        l != null -> m.date to l
-                        r != null -> m.date to r
-                        else -> null
-                    }
-                })
-
-            MeasurementChart("Предплечье (среднее), см",
-                measurements.mapNotNull { m ->
-                    val l = m.leftForearmCm; val r = m.rightForearmCm
-                    when {
-                        l != null && r != null -> m.date to (l + r) / 2.0
-                        l != null -> m.date to l
-                        r != null -> m.date to r
-                        else -> null
-                    }
-                })
-
-            MeasurementChart("Бедро (среднее), см",
-                measurements.mapNotNull { m ->
-                    val l = m.leftThighCm; val r = m.rightThighCm
-                    when {
-                        l != null && r != null -> m.date to (l + r) / 2.0
-                        l != null -> m.date to l
-                        r != null -> m.date to r
-                        else -> null
-                    }
-                })
+            MeasurementChart("Грудь, см", measurements.mapNotNull { m -> m.chestCm?.let { m.date to it } })
+            MeasurementChart("Талия, см", measurements.mapNotNull { m -> m.waistCm?.let { m.date to it } })
+            MeasurementChart("Бёдра (обхват), см", measurements.mapNotNull { m -> m.hipCm?.let { m.date to it } })
+            MeasurementChart("Бицепс (среднее), см", measurements.mapNotNull { m ->
+                val l = m.leftArmCm; val r = m.rightArmCm
+                when {
+                    l != null && r != null -> m.date to (l + r) / 2.0
+                    l != null -> m.date to l
+                    r != null -> m.date to r
+                    else -> null
+                }
+            })
+            MeasurementChart("Предплечье (среднее), см", measurements.mapNotNull { m ->
+                val l = m.leftForearmCm; val r = m.rightForearmCm
+                when {
+                    l != null && r != null -> m.date to (l + r) / 2.0
+                    l != null -> m.date to l
+                    r != null -> m.date to r
+                    else -> null
+                }
+            })
+            MeasurementChart("Бедро (среднее), см", measurements.mapNotNull { m ->
+                val l = m.leftThighCm; val r = m.rightThighCm
+                when {
+                    l != null && r != null -> m.date to (l + r) / 2.0
+                    l != null -> m.date to l
+                    r != null -> m.date to r
+                    else -> null
+                }
+            })
         }
 
         Spacer(Modifier.height(24.dp))
