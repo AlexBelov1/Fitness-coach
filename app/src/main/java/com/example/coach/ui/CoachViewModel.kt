@@ -5,10 +5,11 @@ import androidx.glance.appwidget.updateAll
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.coach.data.ApiClient
+import com.example.coach.data.BackupManager
 import com.example.coach.data.ExerciseLibrary
 import com.example.coach.data.FoodRepository
-import com.example.coach.data.BackupManager
 import com.example.coach.data.db.AppDatabase
+import com.example.coach.data.db.CheckInEntity
 import com.example.coach.data.db.ExerciseEntity
 import com.example.coach.data.db.FoodEntryEntity
 import com.example.coach.data.db.FoodProductEntity
@@ -17,15 +18,14 @@ import com.example.coach.data.db.MeasurementEntity
 import com.example.coach.data.db.ProfileEntity
 import com.example.coach.data.db.ProgramEntity
 import com.example.coach.data.db.SetLogEntity
+import com.example.coach.data.db.WaterLogEntity
 import com.example.coach.data.db.WeightLogEntity
 import com.example.coach.data.db.WorkoutDayEntity
-import com.example.coach.data.db.WaterLogEntity
 import com.example.coach.domain.AchievementEngine
 import com.example.coach.domain.Periodization
 import com.example.coach.domain.Phase
 import com.example.coach.domain.TdeeEngine
 import com.example.coach.widget.TrainerWidget
-import com.example.coach.data.db.CheckInEntity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -41,9 +41,7 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
 
     private val db = AppDatabase.get(app)
     private val foodRepository = FoodRepository(db, ApiClient.api)
-    
-    val favoriteProducts = db.foodDao().flowFavorites()
-        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
     val profile = db.profile().flow()
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val program = db.program().flowLatest()
@@ -59,6 +57,12 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
     val setLogs = db.setLog().flowAll()
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val checkIns = db.checkInDao().flowRecent()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val favoriteProducts = db.foodDao().flowFavorites()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val allFoodEntries = db.foodDao().flowAllEntries()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val allWaterLogs = db.waterDao().flowAll()
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val currentDays = program.flatMapLatest { p ->
@@ -416,7 +420,13 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
 
     fun saveUserProduct(product: FoodProductEntity) {
         viewModelScope.launch { db.foodDao().insertProduct(product) }
-            // ============================ ВОДА ============================
+    }
+
+    fun setProductFavorite(barcode: String, fav: Boolean) {
+        viewModelScope.launch { db.foodDao().setFavorite(barcode, fav) }
+    }
+
+    // ============================ ВОДА ============================
 
     fun waterForDay(dayStart: Long): Flow<WaterLogEntity?> =
         db.waterDao().flowForDay(dayStart)
@@ -435,24 +445,7 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    // ============================ ИЗБРАННЫЕ ============================
-
-    fun setProductFavorite(barcode: String, fav: Boolean) {
-        viewModelScope.launch { db.foodDao().setFavorite(barcode, fav) }
-    }
-        // ============================ ЭКСПОРТ / ИМПОРТ ============================
-
-    suspend fun exportAllData(): String {
-        val data = BackupManager.exportData(db)
-        return BackupManager.toJson(data)
-    }
-
-    suspend fun importAllData(json: String): Boolean {
-        val data = BackupManager.fromJson(json) ?: return false
-        return BackupManager.importData(db, data)
-    }
-    }
-        // ============================ ЧЕК-ИН ============================
+    // ============================ ЧЕК-ИН ============================
 
     fun saveCheckIn(
         sleepHours: Double, sleepQuality: Int, wellbeing: Int,
@@ -512,6 +505,18 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
         cal.set(Calendar.HOUR_OF_DAY, 0); cal.set(Calendar.MINUTE, 0)
         cal.set(Calendar.SECOND, 0); cal.set(Calendar.MILLISECOND, 0)
         return db.checkInDao().getForDay(cal.timeInMillis)
+    }
+
+    // ============================ ЭКСПОРТ / ИМПОРТ ============================
+
+    suspend fun exportAllData(): String {
+        val data = BackupManager.exportData(db)
+        return BackupManager.toJson(data)
+    }
+
+    suspend fun importAllData(json: String): Boolean {
+        val data = BackupManager.fromJson(json) ?: return false
+        return BackupManager.importData(db, data)
     }
 }
 
