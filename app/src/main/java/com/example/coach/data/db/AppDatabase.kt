@@ -13,9 +13,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ExerciseEntity::class, LogEntity::class, SetLogEntity::class,
         WeightLogEntity::class, MeasurementEntity::class, AchievementEntity::class,
         FoodProductEntity::class, FoodEntryEntity::class, CheckInEntity::class,
-        WaterLogEntity::class
+        WaterLogEntity::class, FoodTemplateEntity::class
     ],
-    version = 11,
+    version = 12,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -31,6 +31,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun foodDao(): FoodDao
     abstract fun checkInDao(): CheckInDao
     abstract fun waterDao(): WaterDao
+    abstract fun foodTemplateDao(): FoodTemplateDao
 
     companion object {
         @Volatile private var INSTANCE: AppDatabase? = null
@@ -167,6 +168,18 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS food_template (" +
+                        "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "name TEXT NOT NULL, " +
+                        "mealType TEXT NOT NULL, " +
+                        "itemsJson TEXT NOT NULL)"
+                )
+            }
+        }
+
         fun get(ctx: Context): AppDatabase = INSTANCE ?: synchronized(this) {
             INSTANCE ?: Room.databaseBuilder(
                 ctx.applicationContext, AppDatabase::class.java, "coach.db"
@@ -175,7 +188,7 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4,
                     MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7,
                     MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10,
-                    MIGRATION_10_11
+                    MIGRATION_10_11, MIGRATION_11_12
                 )
                 .fallbackToDestructiveMigration()
                 .build()
