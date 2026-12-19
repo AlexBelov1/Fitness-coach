@@ -8,6 +8,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,6 +36,8 @@ import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -45,9 +48,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.coach.data.ExerciseLibrary
+import com.example.coach.data.ThemePrefs
 import com.example.coach.data.db.ProfileEntity
 import com.example.coach.service.ReminderScheduler
 import com.example.coach.ui.screens.CalendarScreen
@@ -70,7 +75,17 @@ class MainActivity : ComponentActivity() {
         ExerciseLibrary.init(this)
         ReminderScheduler.createChannel(this)
         setContent {
-            MaterialTheme {
+            val context = LocalContext.current
+            var themeMode by remember { mutableStateOf(ThemePrefs.getMode(context)) }
+            val darkTheme = when (themeMode) {
+                ThemePrefs.MODE_LIGHT -> false
+                ThemePrefs.MODE_DARK -> true
+                else -> isSystemInDarkTheme()
+            }
+
+            MaterialTheme(
+                colorScheme = if (darkTheme) darkColorScheme() else lightColorScheme()
+            ) {
                 val profile by vm.profile.collectAsStateWithLifecycle()
                 val notifLauncher = rememberLauncherForActivityResult(
                     ActivityResultContracts.RequestPermission()
@@ -85,7 +100,15 @@ class MainActivity : ComponentActivity() {
                 if (p == null || !p.questionnaireCompleted) {
                     OnboardingScreen(vm, p)
                 } else {
-                    AppShellWithCheckIn(vm, p)
+                    AppShellWithCheckIn(
+                        vm = vm,
+                        profile = p,
+                        themeMode = themeMode,
+                        onThemeModeChange = { newMode ->
+                            ThemePrefs.setMode(context, newMode)
+                            themeMode = newMode
+                        }
+                    )
                 }
             }
         }
@@ -93,7 +116,12 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun AppShellWithCheckIn(vm: CoachViewModel, profile: ProfileEntity) {
+fun AppShellWithCheckIn(
+    vm: CoachViewModel,
+    profile: ProfileEntity,
+    themeMode: String,
+    onThemeModeChange: (String) -> Unit
+) {
     var showCheckIn by remember { mutableStateOf<Boolean?>(null) }
     var existingReadiness by remember { mutableStateOf<Int?>(null) }
 
@@ -108,7 +136,7 @@ fun AppShellWithCheckIn(vm: CoachViewModel, profile: ProfileEntity) {
     }
 
     when (showCheckIn) {
-        null -> { /* loading, показываем пустоту */ }
+        null -> { }
         true -> {
             CheckInScreen(
                 existingReadiness = existingReadiness,
@@ -118,7 +146,7 @@ fun AppShellWithCheckIn(vm: CoachViewModel, profile: ProfileEntity) {
                 }
             )
         }
-        else -> AppShell(vm, profile)
+        else -> AppShell(vm, profile, themeMode, onThemeModeChange)
     }
 }
 
@@ -129,7 +157,12 @@ private data class DrawerItem(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AppShell(vm: CoachViewModel, profile: ProfileEntity) {
+fun AppShell(
+    vm: CoachViewModel,
+    profile: ProfileEntity,
+    themeMode: String,
+    onThemeModeChange: (String) -> Unit
+) {
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     var currentScreen by remember { mutableIntStateOf(0) }
@@ -192,7 +225,12 @@ fun AppShell(vm: CoachViewModel, profile: ProfileEntity) {
                     3 -> CalendarScreen(vm)
                     4 -> ExerciseLibraryScreen()
                     5 -> ProfileScreen(vm)
-                    else -> MoreScreen(vm, profile)
+                    else -> MoreScreen(
+                        vm = vm,
+                        profile = profile,
+                        themeMode = themeMode,
+                        onThemeModeChange = onThemeModeChange
+                    )
                 }
             }
         }
