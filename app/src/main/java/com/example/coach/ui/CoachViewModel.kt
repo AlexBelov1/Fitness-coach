@@ -18,6 +18,7 @@ import com.example.coach.data.db.ProgramEntity
 import com.example.coach.data.db.SetLogEntity
 import com.example.coach.data.db.WeightLogEntity
 import com.example.coach.data.db.WorkoutDayEntity
+import com.example.coach.data.db.WaterLogEntity
 import com.example.coach.domain.AchievementEngine
 import com.example.coach.domain.Periodization
 import com.example.coach.domain.Phase
@@ -39,7 +40,9 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
 
     private val db = AppDatabase.get(app)
     private val foodRepository = FoodRepository(db, ApiClient.api)
-
+    
+    val favoriteProducts = db.foodDao().flowFavorites()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val profile = db.profile().flow()
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val program = db.program().flowLatest()
@@ -412,6 +415,30 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
 
     fun saveUserProduct(product: FoodProductEntity) {
         viewModelScope.launch { db.foodDao().insertProduct(product) }
+            // ============================ ВОДА ============================
+
+    fun waterForDay(dayStart: Long): Flow<WaterLogEntity?> =
+        db.waterDao().flowForDay(dayStart)
+
+    fun addWater(dayStart: Long, ml: Int) {
+        viewModelScope.launch {
+            val current = db.waterDao().getForDay(dayStart)
+            val newTotal = (current?.totalMl ?: 0) + ml
+            db.waterDao().save(WaterLogEntity(date = dayStart, totalMl = newTotal.coerceAtLeast(0)))
+        }
+    }
+
+    fun setWater(dayStart: Long, ml: Int) {
+        viewModelScope.launch {
+            db.waterDao().save(WaterLogEntity(date = dayStart, totalMl = ml.coerceAtLeast(0)))
+        }
+    }
+
+    // ============================ ИЗБРАННЫЕ ============================
+
+    fun setProductFavorite(barcode: String, fav: Boolean) {
+        viewModelScope.launch { db.foodDao().setFavorite(barcode, fav) }
+    }
     }
         // ============================ ЧЕК-ИН ============================
 
