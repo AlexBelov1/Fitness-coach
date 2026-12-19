@@ -147,7 +147,8 @@ data class FoodProductEntity(
     val fatsPer100g: Double,
     val carbsPer100g: Double,
     val servingSizeG: Double? = null,
-    val isUserCreated: Boolean = false
+    val isUserCreated: Boolean = false,
+    val isFavorite: Boolean = false
 )
 
 @Entity(tableName = "food_entry")
@@ -172,4 +173,9 @@ data class CheckInEntity(
     val soreness: Int,
     val stress: Int,
     val readiness: Int
+)
+@Entity(tableName = "water_log")
+data class WaterLogEntity(
+    @PrimaryKey val date: Long,
+    val totalMl: Int
 )
