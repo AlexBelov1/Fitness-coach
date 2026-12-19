@@ -118,3 +118,20 @@ interface FoodDao {
     @Query("SELECT * FROM food_product WHERE name LIKE '%' || :query || '%' ORDER BY name LIMIT 30")
     suspend fun searchProducts(query: String): List<FoodProductEntity>
 }
+@Dao
+interface CheckInDao {
+    @Query("SELECT * FROM check_in WHERE date = :date LIMIT 1")
+    suspend fun getForDay(date: Long): CheckInEntity?
+
+    @Query("SELECT * FROM check_in ORDER BY date DESC LIMIT 30")
+    fun flowRecent(): Flow<List<CheckInEntity>>
+
+    @Query("SELECT * FROM check_in ORDER BY date DESC LIMIT 30")
+    suspend fun recent(): List<CheckInEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun save(checkIn: CheckInEntity)
+
+    @Query("DELETE FROM check_in WHERE date = :date")
+    suspend fun deleteForDay(date: Long)
+}
