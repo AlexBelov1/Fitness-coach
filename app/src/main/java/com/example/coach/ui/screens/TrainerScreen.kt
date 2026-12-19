@@ -55,6 +55,7 @@ import com.example.coach.service.RestTimerService
 import com.example.coach.ui.CoachViewModel
 import com.example.coach.ui.components.ExerciseImage
 import com.example.coach.ui.components.MuscleIconsRow
+import java.util.Calendar
 
 @Composable
 fun TrainerScreen(vm: CoachViewModel, profile: ProfileEntity) {
@@ -62,6 +63,14 @@ fun TrainerScreen(vm: CoachViewModel, profile: ProfileEntity) {
     val days by vm.currentDays.collectAsStateWithLifecycle()
     val logs by vm.logs.collectAsStateWithLifecycle()
     val summary by vm.lastWorkoutSummary.collectAsStateWithLifecycle()
+        val checkIns by vm.checkIns.collectAsStateWithLifecycle()
+    val todayCheckIn = remember(checkIns) {
+        val cal = Calendar.getInstance()
+        cal.set(Calendar.HOUR_OF_DAY, 0); cal.set(Calendar.MINUTE, 0)
+        cal.set(Calendar.SECOND, 0); cal.set(Calendar.MILLISECOND, 0)
+        val today = cal.timeInMillis
+        checkIns.firstOrNull { it.date == today }
+    }
     val context = LocalContext.current
 
     var remaining by remember { mutableIntStateOf(0) }
@@ -110,6 +119,34 @@ fun TrainerScreen(vm: CoachViewModel, profile: ProfileEntity) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
+                // ---- Баннер чек-ина ----
+        if (todayCheckIn != null) {
+            val readiness = todayCheckIn.readiness
+            val color = when {
+                readiness >= 75 -> MaterialTheme.colorScheme.primaryContainer
+                readiness >= 60 -> MaterialTheme.colorScheme.tertiaryContainer
+                else -> MaterialTheme.colorScheme.errorContainer
+            }
+            Card(
+                colors = CardDefaults.cardColors(containerColor = color),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(Modifier.padding(12.dp)) {
+                    Text(
+                        "Готовность сегодня: $readiness / 100",
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        when {
+                            readiness >= 75 -> "Отличное состояние — работай в полную силу"
+                            readiness >= 60 -> "Хорошее состояние — следи за RPE"
+                            else -> "⚠️ Низкая готовность — снизь вес на 10–15% или сократи подходы"
+                        },
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+        }
         if (remaining > 0 || total > 0) {
             Card(
                 colors = CardDefaults.cardColors(
