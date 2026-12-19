@@ -5,6 +5,9 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
 import android.os.Build
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,6 +23,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
@@ -30,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,21 +42,29 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.coach.data.ThemePrefs
 import com.example.coach.data.db.ProfileEntity
 import com.example.coach.domain.AchievementEngine
 import com.example.coach.service.ReminderScheduler
 import com.example.coach.ui.CoachViewModel
 import com.example.coach.ui.components.EquipmentIcon
 import com.example.coach.widget.TrainerWidgetReceiver
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 @Composable
-fun MoreScreen(vm: CoachViewModel, profile: ProfileEntity) {
+fun MoreScreen(
+    vm: CoachViewModel,
+    profile: ProfileEntity,
+    themeMode: String = ThemePrefs.MODE_SYSTEM,
+    onThemeModeChange: (String) -> Unit = {}
+) {
     val achievements by vm.achievements.collectAsStateWithLifecycle()
     val unlocked = remember(achievements) { achievements.map { it.code }.toSet() }
     val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
 
     var hour by remember { mutableIntStateOf(profile.reminderHour) }
     var barbell by remember { mutableStateOf(profile.hasBarbell) }
@@ -82,6 +95,47 @@ fun MoreScreen(vm: CoachViewModel, profile: ProfileEntity) {
     var back by remember { mutableStateOf(profile.injuryBack) }
     var elbow by remember { mutableStateOf(profile.injuryElbow) }
     var showWidgetHelp by remember { mutableStateOf(false) }
+    var showImportConfirm by remember { mutableStateOf<String?>(null) }
+
+    // --- Экспорт ---
+    val createFileLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                try {
+                    val json = vm.exportAllData()
+                    ctx.contentResolver.openOutputStream(uri)?.use { out ->
+                        out.write(json.toByteArray())
+                    }
+                    Toast.makeText(ctx, "✅ Данные сохранены", Toast.LENGTH_SHORT).show()
+                } catch (e: Exception) {
+                    Toast.makeText(ctx, "Ошибка: ${e.message}", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    // --- Импорт ---
+    val openFileLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                try {
+                    val json = ctx.contentResolver.openInputStream(uri)
+                        ?.bufferedReader()?.readText()
+                    if (json.isNullOrBlank()) {
+                        Toast.makeText(ctx, "Файл пустой", Toast.LENGTH_SHORT).show()
+                        return@launch
+                    }
+                    showImportConfirm = json
+                } catch (e: Exception) {
+                    Toast.makeText(ctx, "Ошибка чтения: ${e.message}", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
 
     fun buildUpdated(): ProfileEntity = profile.copy(
         hasBarbell = barbell, hasDumbbells = dumbbells, hasKettlebell = kettlebell,
@@ -101,11 +155,56 @@ fun MoreScreen(vm: CoachViewModel, profile: ProfileEntity) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Виджет", style = MaterialTheme.typography.headlineSmall)
+        // ============ ТЕМА ============
+        Text("Тема", style = MaterialTheme.typography.headlineSmall)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = themeMode == ThemePrefs.MODE_SYSTEM,
+                onClick = { onThemeModeChange(ThemePrefs.MODE_SYSTEM) },
+                label = { Text("Системная") }
+            )
+            FilterChip(
+                selected = themeMode == ThemePrefs.MODE_LIGHT,
+                onClick = { onThemeModeChange(ThemePrefs.MODE_LIGHT) },
+                label = { Text("Светлая") }
+            )
+            FilterChip(
+                selected = themeMode == ThemePrefs.MODE_DARK,
+                onClick = { onThemeModeChange(ThemePrefs.MODE_DARK) },
+                label = { Text("Тёмная") }
+            )
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        // ============ ЭКСПОРТ / ИМПОРТ ============
+        Text("Данные", style = MaterialTheme.typography.headlineSmall)
         Text(
-            "Виджет показывает следующую тренировку и стрик прямо на главном экране.",
+            "Резервная копия всего: профиль, программа, история, дневник питания. Файл JSON — можно хранить в облаке или перенести на другое устройство.",
             style = MaterialTheme.typography.bodySmall
         )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
+                onClick = {
+                    val name = "coach_backup_${System.currentTimeMillis()}.json"
+                    createFileLauncher.launch(name)
+                },
+                modifier = Modifier.weight(1f)
+            ) { Text("💾 Экспорт") }
+            OutlinedButton(
+                onClick = {
+                    openFileLauncher.launch(arrayOf("application/json", "*/*"))
+                },
+                modifier = Modifier.weight(1f)
+            ) { Text("📂 Импорт") }
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        // ============ ВИДЖЕТ ============
+        Text("Виджет", style = MaterialTheme.typography.headlineSmall)
+        Text("Виджет показывает следующую тренировку и стрик прямо на главном экране.",
+            style = MaterialTheme.typography.bodySmall)
         Button(
             onClick = {
                 val mgr = AppWidgetManager.getInstance(ctx)
@@ -127,6 +226,7 @@ fun MoreScreen(vm: CoachViewModel, profile: ProfileEntity) {
 
         Spacer(Modifier.height(20.dp))
 
+        // ============ ДОСТИЖЕНИЯ ============
         Text("Достижения", style = MaterialTheme.typography.headlineSmall)
         AchievementEngine.all.forEach { a ->
             val isUnlocked = a.code in unlocked
@@ -153,6 +253,7 @@ fun MoreScreen(vm: CoachViewModel, profile: ProfileEntity) {
 
         Spacer(Modifier.height(20.dp))
 
+        // ============ ОБОРУДОВАНИЕ ============
         Text("Оборудование", style = MaterialTheme.typography.headlineSmall)
         Text("Если снять галочку — упражнения с этим инвентарём будут заменены.",
             style = MaterialTheme.typography.bodySmall)
@@ -186,6 +287,9 @@ fun MoreScreen(vm: CoachViewModel, profile: ProfileEntity) {
         EquipmentToggle("Утяжелительный жилет", weightVest, "weightVest") { weightVest = it }
         EquipmentToggle("TRX-петли", trx, "trx") { trx = it }
 
+        Spacer(Modifier.height(12.dp))
+
+        // ============ ТРАВМЫ ============
         Text("Травмы и ограничения", style = MaterialTheme.typography.headlineSmall)
         EquipmentToggle("Колено", knee, null) { knee = it }
         EquipmentToggle("Плечо", shoulder, null) { shoulder = it }
@@ -199,6 +303,7 @@ fun MoreScreen(vm: CoachViewModel, profile: ProfileEntity) {
 
         Spacer(Modifier.height(20.dp))
 
+        // ============ НАПОМИНАНИЯ ============
         Text("Напоминания", style = MaterialTheme.typography.headlineSmall)
         Text("Тренировка в $hour:00 (вес — 8:00, итоги недели — Пн 10:00)",
             style = MaterialTheme.typography.bodySmall)
@@ -213,6 +318,7 @@ fun MoreScreen(vm: CoachViewModel, profile: ProfileEntity) {
 
         Spacer(Modifier.height(20.dp))
 
+        // ============ ПРОГРАММА ============
         Text("Программа", style = MaterialTheme.typography.headlineSmall)
         OutlinedButton(
             onClick = { vm.saveProfile(buildUpdated(), regenerate = true) },
@@ -221,6 +327,7 @@ fun MoreScreen(vm: CoachViewModel, profile: ProfileEntity) {
 
         Spacer(Modifier.height(20.dp))
 
+        // ============ О ПРИЛОЖЕНИИ ============
         Text("О приложении", style = MaterialTheme.typography.headlineSmall)
         Text(
             "Не заменяет врача. При боли, травмах или хронических заболеваниях — " +
@@ -232,6 +339,37 @@ fun MoreScreen(vm: CoachViewModel, profile: ProfileEntity) {
             "Exercise data by RepDB (repdb.co)",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.primary
+        )
+    }
+
+    // ---- Диалог подтверждения импорта ----
+    val importJson = showImportConfirm
+    if (importJson != null) {
+        AlertDialog(
+            onDismissRequest = { showImportConfirm = null },
+            title = { Text("⚠️ Импорт данных") },
+            text = {
+                Text(
+                    "Все текущие данные будут заменены данными из файла. " +
+                        "Это действие нельзя отменить. Продолжить?"
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showImportConfirm = null
+                    scope.launch {
+                        val ok = vm.importAllData(importJson)
+                        Toast.makeText(
+                            ctx,
+                            if (ok) "✅ Импорт завершён" else "❌ Ошибка импорта",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }) { Text("Импортировать") }
+            },
+            dismissButton = {
+                TextButton({ showImportConfirm = null }) { Text("Отмена") }
+            }
         )
     }
 
