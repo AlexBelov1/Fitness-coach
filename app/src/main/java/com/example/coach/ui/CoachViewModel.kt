@@ -21,6 +21,7 @@ import com.example.coach.data.db.SetLogEntity
 import com.example.coach.data.db.WaterLogEntity
 import com.example.coach.data.db.WeightLogEntity
 import com.example.coach.data.db.WorkoutDayEntity
+import com.example.coach.data.db.FoodTemplateEntity
 import com.example.coach.data.HealthConnectRepository
 import com.example.coach.domain.AchievementEngine
 import com.example.coach.domain.Periodization
@@ -65,6 +66,8 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
     val allFoodEntries = db.foodDao().flowAllEntries()
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val allWaterLogs = db.waterDao().flowAll()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val foodTemplates = db.foodTemplateDao().flowAll()
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val currentDays = program.flatMapLatest { p ->
@@ -551,6 +554,24 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun readStepsFromHealthConnect(): Int = healthRepo.readTodaySteps()
 
     suspend fun readSleepFromHealthConnect(): Double? = healthRepo.readLastNightSleepHours()
+
+        // ============================ ШАБЛОНЫ ПРИЁМОВ ПИЩИ ============================
+
+    fun saveFoodTemplate(name: String, mealType: String, itemsJson: String) {
+        viewModelScope.launch {
+            db.foodTemplateDao().insert(
+                FoodTemplateEntity(
+                    name = name,
+                    mealType = mealType,
+                    itemsJson = itemsJson
+                )
+            )
+        }
+    }
+
+    fun deleteFoodTemplate(template: FoodTemplateEntity) {
+        viewModelScope.launch { db.foodTemplateDao().delete(template) }
+    }
 }
 
 data class WorkoutSummary(
