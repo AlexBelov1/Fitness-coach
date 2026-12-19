@@ -12,9 +12,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ProfileEntity::class, ProgramEntity::class, WorkoutDayEntity::class,
         ExerciseEntity::class, LogEntity::class, SetLogEntity::class,
         WeightLogEntity::class, MeasurementEntity::class, AchievementEntity::class,
-        FoodProductEntity::class, FoodEntryEntity::class, CheckInEntity::class
+        FoodProductEntity::class, FoodEntryEntity::class, CheckInEntity::class,
+        WaterLogEntity::class
     ],
-    version = 10,
+    version = 11,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -29,6 +30,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun achievement(): AchievementDao
     abstract fun foodDao(): FoodDao
     abstract fun checkInDao(): CheckInDao
+    abstract fun waterDao(): WaterDao
 
     companion object {
         @Volatile private var INSTANCE: AppDatabase? = null
@@ -154,6 +156,17 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE food_product ADD COLUMN isFavorite INTEGER NOT NULL DEFAULT 0")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS water_log (" +
+                        "date INTEGER PRIMARY KEY NOT NULL, " +
+                        "totalMl INTEGER NOT NULL)"
+                )
+            }
+        }
+
         fun get(ctx: Context): AppDatabase = INSTANCE ?: synchronized(this) {
             INSTANCE ?: Room.databaseBuilder(
                 ctx.applicationContext, AppDatabase::class.java, "coach.db"
@@ -161,7 +174,8 @@ abstract class AppDatabase : RoomDatabase() {
                 .addMigrations(
                     MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4,
                     MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7,
-                    MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10
+                    MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10,
+                    MIGRATION_10_11
                 )
                 .fallbackToDestructiveMigration()
                 .build()
