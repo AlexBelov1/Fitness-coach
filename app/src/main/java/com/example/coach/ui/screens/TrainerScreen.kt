@@ -16,6 +16,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -23,6 +24,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -99,7 +101,16 @@ fun TrainerScreen(vm: CoachViewModel, profile: ProfileEntity) {
         onDispose { RestTimerService.unobserve(listener) }
     }
 
+    // --- Навигация ---
     var detailExercise by remember { mutableStateOf<ExerciseEntity?>(null) }
+    var showEditProgram by remember { mutableStateOf(false) }
+
+    if (showEditProgram) {
+        BackHandler { showEditProgram = false }
+        EditProgramScreen(vm = vm, onBack = { showEditProgram = false })
+        return
+    }
+
     val detail = detailExercise
     if (detail != null) {
         BackHandler { detailExercise = null }
@@ -129,7 +140,6 @@ fun TrainerScreen(vm: CoachViewModel, profile: ProfileEntity) {
     var showWarmup by remember { mutableStateOf(false) }
     var swapTarget by remember { mutableStateOf<ExerciseEntity?>(null) }
 
-    // --- Box для закреплённой плашки таймера ---
     Box(Modifier.fillMaxSize()) {
         Column(
             Modifier
@@ -138,7 +148,6 @@ fun TrainerScreen(vm: CoachViewModel, profile: ProfileEntity) {
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // Отступ под плашку таймера, чтобы контент не перекрывался
             if (remaining > 0 || total > 0) {
                 Spacer(Modifier.height(60.dp))
             }
@@ -158,11 +167,7 @@ fun TrainerScreen(vm: CoachViewModel, profile: ProfileEntity) {
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text("👟 Шаги за сегодня", fontWeight = FontWeight.Medium)
-                        Text(
-                            "$steps",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold
-                        )
+                        Text("$steps", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -193,11 +198,22 @@ fun TrainerScreen(vm: CoachViewModel, profile: ProfileEntity) {
                 }
             }
 
-            Text(
-                "Сегодня: ${today.name}",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
-            )
+            // ---- Заголовок с кнопкой «Редактировать» ----
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "Сегодня: ${today.name}",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                IconButton(onClick = { showEditProgram = true }) {
+                    Icon(Icons.Default.Edit, contentDescription = "Редактировать программу")
+                }
+            }
 
             program?.let { p ->
                 val phase = runCatching { Phase.valueOf(p.phase) }
@@ -238,13 +254,9 @@ fun TrainerScreen(vm: CoachViewModel, profile: ProfileEntity) {
                     ) {
                         Text("Разминка", fontWeight = FontWeight.Medium)
                         WarmupGenerator.warmupFor(exercises.firstOrNull()?.name ?: "")
-                            .forEach {
-                                Text("• $it", style = MaterialTheme.typography.bodySmall)
-                            }
+                            .forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
                         Text("Заминка", fontWeight = FontWeight.Medium)
-                        WarmupGenerator.cooldown.forEach {
-                            Text("• $it", style = MaterialTheme.typography.bodySmall)
-                        }
+                        WarmupGenerator.cooldown.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
                     }
                 }
             }
@@ -270,17 +282,13 @@ fun TrainerScreen(vm: CoachViewModel, profile: ProfileEntity) {
             Spacer(Modifier.height(24.dp))
         }
 
-        // ---- ЗАКРЕПЛЁННАЯ ПЛАШКА ТАЙМЕРА (overlay вверху) ----
+        // ---- Закреплённая плашка таймера ----
         if (remaining > 0) {
-            // Таймер активен
             Card(
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.primaryContainer
                 ),
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .padding(8.dp)
+                modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(8.dp)
             ) {
                 Row(
                     Modifier.padding(12.dp).fillMaxWidth(),
@@ -299,29 +307,19 @@ fun TrainerScreen(vm: CoachViewModel, profile: ProfileEntity) {
                 }
             }
         } else if (total > 0) {
-            // Таймер завершён — показываем "Время подхода!"
             Card(
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.tertiaryContainer
                 ),
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .padding(8.dp)
+                modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(8.dp)
             ) {
                 Row(
                     Modifier.padding(12.dp).fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(
-                        "⏰ Время подхода!",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    TextButton(onClick = {
-                        remaining = 0; total = 0
-                    }) { Text("Ок") }
+                    Text("⏰ Время подхода!", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    TextButton(onClick = { remaining = 0; total = 0 }) { Text("Ок") }
                 }
             }
         }
@@ -468,10 +466,7 @@ fun SwapDialog(
                 if (alts.isEmpty()) {
                     Text("Нет альтернатив в библиотеке для этого упражнения.")
                 } else {
-                    Text(
-                        "Выбери замену на сегодня:",
-                        style = MaterialTheme.typography.bodySmall
-                    )
+                    Text("Выбери замену на сегодня:", style = MaterialTheme.typography.bodySmall)
                     alts.forEach { alt ->
                         OutlinedButton(
                             onClick = { onSwap(alt) },
@@ -481,9 +476,7 @@ fun SwapDialog(
                 }
             }
         },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Отмена") }
-        }
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Отмена") } }
     )
 }
 
@@ -588,10 +581,7 @@ fun LogDialog(
                                     }
                                 }
                             }
-                            Text(
-                                "RPE: ${state.rpe.value.toInt()}",
-                                style = MaterialTheme.typography.bodySmall
-                            )
+                            Text("RPE: ${state.rpe.value.toInt()}", style = MaterialTheme.typography.bodySmall)
                             Slider(
                                 value = state.rpe.value,
                                 onValueChange = { state.rpe.value = it },
@@ -631,9 +621,7 @@ fun LogDialog(
                 onConfirm(setLogs, completedAll)
             }) { Text("Сохранить") }
         },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Отмена") }
-        }
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } }
     )
 }
 
