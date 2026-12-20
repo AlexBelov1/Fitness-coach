@@ -29,9 +29,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -64,7 +64,9 @@ fun TrainerScreen(vm: CoachViewModel, profile: ProfileEntity) {
     val days by vm.currentDays.collectAsStateWithLifecycle()
     val logs by vm.logs.collectAsStateWithLifecycle()
     val summary by vm.lastWorkoutSummary.collectAsStateWithLifecycle()
-        val checkIns by vm.checkIns.collectAsStateWithLifecycle()
+    val checkIns by vm.checkIns.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+
     val todayCheckIn = remember(checkIns) {
         val cal = Calendar.getInstance()
         cal.set(Calendar.HOUR_OF_DAY, 0); cal.set(Calendar.MINUTE, 0)
@@ -72,20 +74,22 @@ fun TrainerScreen(vm: CoachViewModel, profile: ProfileEntity) {
         val today = cal.timeInMillis
         checkIns.firstOrNull { it.date == today }
     }
-    val context = LocalContext.current
 
+    // --- Шаги из Health Connect ---
+    var todaySteps by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(Unit) {
+        try {
+            if (vm.isHealthConnectAvailable() && vm.hasHealthConnectPermissions()) {
+                val steps = vm.readStepsFromHealthConnect()
+                if (steps > 0) todaySteps = steps
+            }
+        } catch (_: Exception) {}
+    }
+
+    // --- Состояние таймера ---
     var remaining by remember { mutableIntStateOf(0) }
     var total by remember { mutableIntStateOf(0) }
     var paused by remember { mutableStateOf(false) }
-    
-        // --- Шаги из Health Connect ---
-    var todaySteps by remember { mutableStateOf<Int?>(null) }
-    LaunchedEffect(Unit) {
-        if (vm.isHealthConnectAvailable() && vm.hasHealthConnectPermissions()) {
-            val steps = vm.readStepsFromHealthConnect()
-            if (steps > 0) todaySteps = steps
-        }
-    }
 
     DisposableEffect(Unit) {
         val listener: (Int, Int, Boolean) -> Unit = { rem, tot, p ->
@@ -108,9 +112,9 @@ fun TrainerScreen(vm: CoachViewModel, profile: ProfileEntity) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("Программа генерируется…")
                 Spacer(Modifier.height(8.dp))
-                OutlinedButton(onClick = {
-                    vm.saveProfile(profile, regenerate = true)
-                }) { Text("Сгенерировать заново") }
+                OutlinedButton(onClick = { vm.saveProfile(profile, regenerate = true) }) {
+                    Text("Сгенерировать заново")
+                }
             }
         }
         return
@@ -125,70 +129,158 @@ fun TrainerScreen(vm: CoachViewModel, profile: ProfileEntity) {
     var showWarmup by remember { mutableStateOf(false) }
     var swapTarget by remember { mutableStateOf<ExerciseEntity?>(null) }
 
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-                // ---- Карточка шагов ----
-        val steps = todaySteps
-        if (steps != null) {
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer
-                ),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    Modifier.padding(12.dp).fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+    // --- Box для закреплённой плашки таймера ---
+    Box(Modifier.fillMaxSize()) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            // Отступ под плашку таймера, чтобы контент не перекрывался
+            if (remaining > 0 || total > 0) {
+                Spacer(Modifier.height(60.dp))
+            }
+
+            // ---- Карточка шагов ----
+            val steps = todaySteps
+            if (steps != null) {
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer
+                    ),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(
-                        "👟 Шаги за сегодня",
-                        fontWeight = FontWeight.Medium
-                    )
-                    Text(
-                        "$steps",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Row(
+                        Modifier.padding(12.dp).fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("👟 Шаги за сегодня", fontWeight = FontWeight.Medium)
+                        Text(
+                            "$steps",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
             }
-        }
-                // ---- Баннер чек-ина ----
-        if (todayCheckIn != null) {
-            val readiness = todayCheckIn.readiness
-            val color = when {
-                readiness >= 75 -> MaterialTheme.colorScheme.primaryContainer
-                readiness >= 60 -> MaterialTheme.colorScheme.tertiaryContainer
-                else -> MaterialTheme.colorScheme.errorContainer
-            }
-            Card(
-                colors = CardDefaults.cardColors(containerColor = color),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(Modifier.padding(12.dp)) {
-                    Text(
-                        "Готовность сегодня: $readiness / 100",
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        when {
-                            readiness >= 75 -> "Отличное состояние — работай в полную силу"
-                            readiness >= 60 -> "Хорошее состояние — следи за RPE"
-                            else -> "⚠️ Низкая готовность — снизь вес на 10–15% или сократи подходы"
-                        },
-                        style = MaterialTheme.typography.bodySmall
-                    )
+
+            // ---- Баннер чек-ина ----
+            if (todayCheckIn != null) {
+                val readiness = todayCheckIn.readiness
+                val color = when {
+                    readiness >= 75 -> MaterialTheme.colorScheme.primaryContainer
+                    readiness >= 60 -> MaterialTheme.colorScheme.tertiaryContainer
+                    else -> MaterialTheme.colorScheme.errorContainer
+                }
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = color),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text("Готовность сегодня: $readiness / 100", fontWeight = FontWeight.Bold)
+                        Text(
+                            when {
+                                readiness >= 75 -> "Отличное состояние — работай в полную силу"
+                                readiness >= 60 -> "Хорошее состояние — следи за RPE"
+                                else -> "⚠️ Низкая готовность — снизь вес на 10–15% или сократи подходы"
+                            },
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
                 }
             }
+
+            Text(
+                "Сегодня: ${today.name}",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold
+            )
+
+            program?.let { p ->
+                val phase = runCatching { Phase.valueOf(p.phase) }
+                    .getOrDefault(Phase.ACCUMULATION)
+                Text(
+                    "Неделя ${p.mesocycleWeek} · ${Periodization.phaseLabel(phase)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                if (phase == Phase.DELOAD) {
+                    Card(colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.tertiaryContainer
+                    )) {
+                        Text(
+                            "⚠️ Неделя разгрузки: −40% объёма. Не гонись за весом, дай телу восстановиться.",
+                            Modifier.padding(12.dp)
+                        )
+                    }
+                }
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = { showWarmup = !showWarmup },
+                    modifier = Modifier.weight(1f)
+                ) { Text(if (showWarmup) "Скрыть разминку" else "Разминка") }
+                OutlinedButton(
+                    onClick = { showLog = true },
+                    modifier = Modifier.weight(1f)
+                ) { Text("Записать") }
+            }
+
+            if (showWarmup) {
+                Card {
+                    Column(
+                        Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text("Разминка", fontWeight = FontWeight.Medium)
+                        WarmupGenerator.warmupFor(exercises.firstOrNull()?.name ?: "")
+                            .forEach {
+                                Text("• $it", style = MaterialTheme.typography.bodySmall)
+                            }
+                        Text("Заминка", fontWeight = FontWeight.Medium)
+                        WarmupGenerator.cooldown.forEach {
+                            Text("• $it", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+
+            exercises.forEach { ex ->
+                ExerciseCard(
+                    ex = ex,
+                    onStartTimer = {
+                        RestTimerService.start(context, ex.restSec)
+                        remaining = ex.restSec
+                        total = ex.restSec
+                    },
+                    onOpenDetail = { detailExercise = ex },
+                    onSwap = { swapTarget = ex }
+                )
+            }
+
+            Spacer(Modifier.height(8.dp))
+            Button(onClick = { showLog = true }, modifier = Modifier.fillMaxWidth()) {
+                Text("Отметить тренировку")
+            }
+
+            Spacer(Modifier.height(24.dp))
         }
-        if (remaining > 0 || total > 0) {
+
+        // ---- ЗАКРЕПЛЁННАЯ ПЛАШКА ТАЙМЕРА (overlay вверху) ----
+        if (remaining > 0) {
+            // Таймер активен
             Card(
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.primaryContainer
                 ),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .padding(8.dp)
             ) {
                 Row(
                     Modifier.padding(12.dp).fillMaxWidth(),
@@ -206,83 +298,33 @@ fun TrainerScreen(vm: CoachViewModel, profile: ProfileEntity) {
                     }) { Text("Стоп") }
                 }
             }
-        }
-
-        Text(
-            "Сегодня: ${today.name}",
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold
-        )
-
-        program?.let { p ->
-            val phase = runCatching { Phase.valueOf(p.phase) }
-                .getOrDefault(Phase.ACCUMULATION)
-            Text(
-                "Неделя ${p.mesocycleWeek} · ${Periodization.phaseLabel(phase)}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.primary
-            )
-            if (phase == Phase.DELOAD) {
-                Card(colors = CardDefaults.cardColors(
+        } else if (total > 0) {
+            // Таймер завершён — показываем "Время подхода!"
+            Card(
+                colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.tertiaryContainer
-                )) {
-                    Text(
-                        "⚠️ Неделя разгрузки: −40% объёма. Не гонись за весом, дай телу восстановиться.",
-                        Modifier.padding(12.dp)
-                    )
-                }
-            }
-        }
-
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(
-                onClick = { showWarmup = !showWarmup },
-                modifier = Modifier.weight(1f)
-            ) { Text(if (showWarmup) "Скрыть разминку" else "Разминка") }
-            OutlinedButton(
-                onClick = { showLog = true },
-                modifier = Modifier.weight(1f)
-            ) { Text("Записать") }
-        }
-
-        if (showWarmup) {
-            Card {
-                Column(
-                    Modifier.padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .padding(8.dp)
+            ) {
+                Row(
+                    Modifier.padding(12.dp).fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("Разминка", fontWeight = FontWeight.Medium)
-                    WarmupGenerator.warmupFor(exercises.firstOrNull()?.name ?: "")
-                        .forEach {
-                            Text("• $it", style = MaterialTheme.typography.bodySmall)
-                        }
-                    Text("Заминка", fontWeight = FontWeight.Medium)
-                    WarmupGenerator.cooldown.forEach {
-                        Text("• $it", style = MaterialTheme.typography.bodySmall)
-                    }
+                    Text(
+                        "⏰ Время подхода!",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    TextButton(onClick = {
+                        remaining = 0; total = 0
+                    }) { Text("Ок") }
                 }
             }
         }
-
-        exercises.forEach { ex ->
-            ExerciseCard(
-                ex = ex,
-                onStartTimer = {
-                    RestTimerService.start(context, ex.restSec)
-                    remaining = ex.restSec
-                    total = ex.restSec
-                },
-                onOpenDetail = { detailExercise = ex },
-                onSwap = { swapTarget = ex }
-            )
-        }
-
-        Spacer(Modifier.height(8.dp))
-        Button(onClick = { showLog = true }, modifier = Modifier.fillMaxWidth()) {
-            Text("Отметить тренировку")
-        }
-
-        Spacer(Modifier.height(24.dp))
     }
 
     if (showLog) {
@@ -370,12 +412,22 @@ fun ExerciseCard(
                         "Мышцы: ${i.primaryMuscles.joinToString()}",
                         style = MaterialTheme.typography.bodySmall
                     )
-                    Text(i.technique, style = MaterialTheme.typography.bodySmall)
-                    Text(
-                        "Ошибки: ${i.commonMistakes.take(2).joinToString()}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
-                    )
+                    if (i.technique.isBlank()) {
+                        Text(
+                            "Описание техники отсутствует",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        Text(i.technique, style = MaterialTheme.typography.bodySmall)
+                    }
+                    if (i.commonMistakes.isNotEmpty()) {
+                        Text(
+                            "Ошибки: ${i.commonMistakes.take(2).joinToString()}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
                 }
             }
         }
