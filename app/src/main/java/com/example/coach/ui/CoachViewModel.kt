@@ -409,8 +409,11 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
         return db.foodDao().flowForDay(dayStart, dayEnd)
     }
 
-    fun addFoodEntry(entry: FoodEntryEntity) {
-        viewModelScope.launch { db.foodDao().insertEntry(entry) }
+        fun addFoodEntry(entry: FoodEntryEntity) {
+        viewModelScope.launch {
+            db.foodDao().insertEntry(entry)
+            checkNutritionAchievements()
+        }
     }
 
     fun deleteFoodEntry(entry: FoodEntryEntity) {
@@ -441,6 +444,7 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
             val current = db.waterDao().getForDay(dayStart)
             val newTotal = (current?.totalMl ?: 0) + ml
             db.waterDao().save(WaterLogEntity(date = dayStart, totalMl = newTotal.coerceAtLeast(0)))
+            checkNutritionAchievements()
         }
     }
 
@@ -571,6 +575,61 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
 
     fun deleteFoodTemplate(template: FoodTemplateEntity) {
         viewModelScope.launch { db.foodTemplateDao().delete(template) }
+    }
+        private suspend fun checkNutritionAchievements() {
+        val p = db.profile().get() ?: return
+        val entries = db.foodDao().allEntries()
+        val water = db.waterDao().all()
+        val unlocked = db.achievement().all().map { it.code }.toSet()
+
+        AchievementEngine.evaluateNutrition(p, entries, water, unlocked).forEach { ach ->
+            db.achievement().unlock(
+                AchievementEngine.toEntity(ach, System.currentTimeMillis())
+            )
+        }
+    }
+
+    // ============================ ПРОГНОЗ ВЕСА ============================
+
+    /**
+     * Линейная регрессия по последним записям веса.
+     * Возвращает прогноз или null, если данных < 3.
+     */
+    fun weightForecast(): WeightForecast? {
+        val all = weights.value
+        if (all.size < 3) return null
+
+        val sorted = all.sortedBy { it.date }
+        val firstDate = sorted.first().date
+        val xs = sorted.map { (it.date - firstDate) / 86_400_000.0 } // в днях
+        val ys = sorted.map { it.weightKg }
+
+        val n = xs.size
+        val sumX = xs.sum()
+        val sumY = ys.sum()
+        val sumXY = xs.zip(ys).sumOf { (x, y) -> x * y }
+        val sumX2 = xs.sumOf { it * it }
+        val denom = n * sumX2 - sumX * sumX
+        if (denom == 0.0) return null
+
+        val slope = (n * sumXY - sumX * sumY) / denom // кг/день
+        val current = ys.last()
+        val perWeek = slope * 7
+        val forecast4Weeks = current + slope * 28
+
+        val trend = when {
+            perWeek > 0.1 -> Trend.UP
+            perWeek < -0.1 -> Trend.DOWN
+            else -> Trend.FLAT
+        }
+
+        return WeightForecast(
+            kgPerWeek = perWeek,
+            currentKg = current,
+            forecast4Weeks = forecast4Weeks,
+            trend = trend,
+            basedOnDays = xs.last().toInt()
+        )
     }
 }
 
@@ -731,6 +790,15 @@ object ProgramGenerator {
             p.hasSmithMachine || p.hasHackSquat || p.hasCardioMachine
         else -> true
     }
+    enum class Trend { UP, DOWN, FLAT }
+
+data class WeightForecast(
+    val kgPerWeek: Double,
+    val currentKg: Double,
+    val forecast4Weeks: Double,
+    val trend: Trend,
+    val basedOnDays: Int
+)
 
     private fun available(name: String, p: ProfileEntity): Boolean {
         val req = requiredEquipment[name] ?: return true
