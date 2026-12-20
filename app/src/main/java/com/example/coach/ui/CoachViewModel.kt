@@ -27,6 +27,8 @@ import com.example.coach.domain.AchievementEngine
 import com.example.coach.domain.Periodization
 import com.example.coach.domain.Phase
 import com.example.coach.domain.TdeeEngine
+import com.example.coach.domain.CoachAdvisor
+import com.example.coach.domain.LifeScoreEngine
 import com.example.coach.widget.TrainerWidget
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -414,6 +416,31 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
             db.foodDao().insertEntry(entry)
             checkNutritionAchievements()
         }
+            // ============================ УМНЫЙ КОУЧ ============================
+
+    fun getLifeScore(): LifeScoreEngine.LifeScore? {
+        val p = profile.value ?: return null
+        return LifeScoreEngine.compute(
+            profile = p,
+            foodEntries = allFoodEntries.value,
+            waterLogs = allWaterLogs.value,
+            logs = logs.value,
+            checkIns = checkIns.value,
+            weightLogs = weights.value
+        )
+    }
+
+    fun getCoachAdvice(): List<CoachAdvisor.Advice> {
+        val p = profile.value ?: return emptyList()
+        return CoachAdvisor.getAdvice(
+            profile = p,
+            logs = logs.value,
+            checkIns = checkIns.value,
+            foodEntries = allFoodEntries.value,
+            waterLogs = allWaterLogs.value,
+            weightLogs = weights.value
+        )
+    }
     }
 
     fun deleteFoodEntry(entry: FoodEntryEntity) {
