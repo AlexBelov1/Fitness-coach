@@ -1,9 +1,12 @@
 package com.example.coach.data
 
 import android.content.Context
+import android.util.Log
 import org.json.JSONObject
 
 object AssetMaps {
+
+    private const val TAG = "AssetMaps"
 
     private val exerciseNameMap: Map<String, String> = mapOf(
         "Приседания со штангой" to "Barbell Back Squat",
@@ -108,15 +111,30 @@ object AssetMaps {
     private var exerciseSlugCache: Map<String, String>? = null
     private var muscleFilesCache: Set<String>? = null
     private var equipmentFilesCache: Set<String>? = null
-
-    // ============================ УПРАЖНЕНИЯ ============================
+    private var flatFilesCache: Set<String>? = null
 
     fun findExerciseImagePath(context: Context, exerciseName: String): String? {
-        // Если русское имя — мапим на английское; если английское — используем как есть
         val englishName = exerciseNameMap[exerciseName] ?: exerciseName
-        val slug = findExerciseSlug(context, englishName) ?: return null
-        return "file:///android_asset/images/flat/${slug}-start.webp"
+        val slug = findExerciseSlug(context, englishName) ?: generateSlug(englishName)
+
+        val flatFiles = flatFilesCache ?: scan(context, "images/flat").also { flatFilesCache = it }
+        if (flatFiles.isEmpty()) {
+            Log.w(TAG, "images/flat is empty or not accessible")
+            return null
+        }
+
+        // Пробуем несколько вариантов имени
+        val candidates = listOf("$slug-start.webp", "$slug-start.png", "$slug.webp", "$slug.png")
+        val found = candidates.firstOrNull { it in flatFiles }
+        if (found == null) {
+            Log.w(TAG, "No image file for slug=$slug (tried ${candidates.joinToString()})")
+            return null
+        }
+        return "file:///android_asset/images/flat/$found"
     }
+
+    private fun generateSlug(name: String): String =
+        name.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
 
     private fun findExerciseSlug(context: Context, englishName: String): String? {
         val cache = exerciseSlugCache ?: loadExerciseSlugs(context).also { exerciseSlugCache = it }
@@ -129,20 +147,22 @@ object AssetMaps {
             val jsonText = context.assets.open("exercises.json")
                 .bufferedReader().use { it.readText() }
             val root = JSONObject(jsonText)
-            val exercises = root.getJSONArray("exercises")
+            val exercises = root.optJSONArray("exercises") ?: return result
             for (i in 0 until exercises.length()) {
                 val ex = exercises.getJSONObject(i)
                 val id = ex.optString("id", "")
                 val name = ex.optString("name", "")
                 if (id.isNotEmpty() && name.isNotEmpty()) {
                     result[name.lowercase()] = id
+                } else if (name.isNotEmpty()) {
+                    result[name.lowercase()] = generateSlug(name)
                 }
             }
-        } catch (_: Exception) { }
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to load exercises.json for slug mapping", e)
+        }
         return result
     }
-
-    // ============================ МЫШЦЫ ============================
 
     fun findMuscleIconPath(context: Context, muscleName: String): String? {
         val candidates = muscleCandidates[muscleName] ?: listOf(muscleName.lowercase())
@@ -150,15 +170,11 @@ object AssetMaps {
         return findInFiles(files, candidates, "images/muscles")
     }
 
-    // ============================ ИНВЕНТАРЬ ============================
-
     fun findEquipmentIconPath(context: Context, flagName: String): String? {
         val candidates = equipmentCandidates[flagName] ?: listOf(flagName.lowercase())
         val files = equipmentFilesCache ?: scan(context, "images/equipment").also { equipmentFilesCache = it }
         return findInFiles(files, candidates, "images/equipment")
     }
-
-    // ============================ ОБЩЕЕ ============================
 
     private fun findInFiles(files: Set<String>, candidates: List<String>, folder: String): String? {
         for (c in candidates) {
@@ -172,5 +188,8 @@ object AssetMaps {
 
     private fun scan(context: Context, folder: String): Set<String> = try {
         context.assets.list(folder)?.toSet() ?: emptySet()
-    } catch (_: Exception) { emptySet() }
+    } catch (e: Exception) {
+        Log.e(TAG, "Failed to scan $folder", e)
+        emptySet()
+    }
 }
