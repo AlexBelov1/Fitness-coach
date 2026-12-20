@@ -1,6 +1,8 @@
 package com.example.coach.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
+import android.content.Intent
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -80,8 +82,24 @@ fun WorkoutSummaryDialog(
                 }
             }
         },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Отлично!") }
+                confirmButton = {
+            Row {
+                val context = LocalContext.current
+                TextButton(onClick = {
+                    val text = "🏋️ Тренировка «${summary.dayName}» завершена!\n" +
+                        "Объём: ${summary.volume.toInt()} у.е., RPE: ${summary.rpe}\n" +
+                        "🔥 Стрик: ${summary.streak}\n" +
+                        "#Тренер"
+                    val sendIntent = Intent().apply {
+                        action = Intent.ACTION_SEND
+                        putExtra(Intent.EXTRA_TEXT, text)
+                        type = "text/plain"
+                    }
+                    context.startActivity(Intent.createChooser(sendIntent, null))
+                }) { Text("📤 Поделиться") }
+
+                TextButton(onClick = onDismiss) { Text("Отлично!") }
+            }
         }
     )
 }
