@@ -13,6 +13,7 @@ import com.example.coach.data.db.CheckInEntity
 import com.example.coach.data.db.ExerciseEntity
 import com.example.coach.data.db.FoodEntryEntity
 import com.example.coach.data.db.FoodProductEntity
+import com.example.coach.data.db.FoodTemplateEntity
 import com.example.coach.data.db.LogEntity
 import com.example.coach.data.db.MeasurementEntity
 import com.example.coach.data.db.ProfileEntity
@@ -21,16 +22,14 @@ import com.example.coach.data.db.SetLogEntity
 import com.example.coach.data.db.WaterLogEntity
 import com.example.coach.data.db.WeightLogEntity
 import com.example.coach.data.db.WorkoutDayEntity
-import com.example.coach.data.db.FoodTemplateEntity
-import com.example.coach.data.HealthConnectRepository
 import com.example.coach.domain.AchievementEngine
+import com.example.coach.domain.Challenge
+import com.example.coach.domain.ChallengeEngine
+import com.example.coach.domain.CoachAdvisor
+import com.example.coach.domain.LifeScoreEngine
 import com.example.coach.domain.Periodization
 import com.example.coach.domain.Phase
 import com.example.coach.domain.TdeeEngine
-import com.example.coach.domain.CoachAdvisor
-import com.example.coach.domain.LifeScoreEngine
-import com.example.coach.domain.Challenge
-import com.example.coach.domain.ChallengeEngine
 import com.example.coach.widget.CoachWidget
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -47,7 +46,6 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
 
     private val db = AppDatabase.get(app)
     private val foodRepository = FoodRepository(db, ApiClient.api)
-        private val healthRepo = HealthConnectRepository(app)
 
     val profile = db.profile().flow()
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -144,7 +142,8 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
                         repsLow = ex.repsLow, repsHigh = ex.repsHigh,
                         restSec = ex.restSec, isCompound = ex.isCompound,
                         orderIndex = ei,
-                        currentWeightKg = ProgramGenerator.estimateStartingWeight(ex.name, p)
+                        currentWeightKg = ProgramGenerator.estimateStartingWeight(ex.name, p),
+                        isUnilateral = detectUnilateral(ex.name)
                     )
                 )
             }
@@ -190,19 +189,22 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
                 if (best > prev && best > 0.0) newPRs += name to best
             }
 
+            // ===== DOUBLE PROGRESSION =====
             val profileNow = db.profile().get() ?: return@launch
+            val exercisesByName = exercises.associateBy { it.name }
+
             setLogs.groupBy { it.exerciseName }.forEach { (name, logsForEx) ->
-                val current = db.exercise().byName(name)?.currentWeightKg ?: return@forEach
-                if (current <= 0) return@forEach
-                val step = progressionStep(name, profileNow.level)
-                val rpeAvg = logsForEx.map { it.rpe }.average()
-                val newW = when {
-                    rpeAvg <= 7.0 -> current + step
-                    rpeAvg >= 9.5 -> current * 0.95
-                    rpeAvg >= 9.0 -> current
-                    else -> current + step * 0.5
+                val ex = exercisesByName[name] ?: db.exercise().byName(name) ?: return@forEach
+                if (ex.currentWeightKg <= 0) return@forEach
+
+                val result = doubleProgression(
+                    exercise = ex,
+                    setLogs = logsForEx,
+                    profile = profileNow
+                )
+                if (result != null) {
+                    db.exercise().updateWeightForDay(ex.dayId, name, result)
                 }
-                db.exercise().updateWeight(name, kotlin.math.round(newW * 2) / 2.0)
             }
 
             val p = db.profile().get() ?: return@launch
@@ -236,6 +238,57 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
 
             runCatching { CoachWidget().updateAll(getApplication()) }
         }
+    }
+
+    /**
+     * Double progression:
+     * 1. Если все подходы достигли верхней границы повторений (repsHigh) — увеличиваем вес.
+     * 2. Если не все — оставляем вес, но ждём когда все подходы дойдут до верха.
+     * 3. Если средний RPE ≥ 9.5 — снижаем вес на 5% (перегрузка).
+     * Возвращает новый вес или null, если менять не нужно.
+     */
+    private fun doubleProgression(
+        exercise: ExerciseEntity,
+        setLogs: List<SetLogEntity>,
+        profile: ProfileEntity
+    ): Double? {
+        if (setLogs.isEmpty()) return null
+        val current = exercise.currentWeightKg
+        if (current <= 0.0) return null
+
+        val avgRpe = setLogs.map { it.rpe }.average()
+
+        // Перегрузка — снижаем
+        if (avgRpe >= 9.5) {
+            return kotlin.math.round(current * 0.95 * 2) / 2.0
+        }
+
+        // Проверяем: все ли подходы дотянули до верхней границы
+        val allReachedTop = setLogs.all { it.reps >= exercise.repsHigh && !it.failed }
+
+        if (allReachedTop && setLogs.size >= exercise.sets) {
+            // Все подходы в верхней границе — повышаем вес
+            val step = progressionStep(exercise.name, profile.level)
+            return kotlin.math.round((current + step) * 2) / 2.0
+        }
+
+        // Не все дотянули — вес не меняем
+        return null
+    }
+
+    /** Определяет, является ли упражнение односторонним (выпады, болгарский и т.п.). */
+    private fun detectUnilateral(name: String): Boolean = when {
+        name.contains("Выпады", ignoreCase = true) -> true
+        name.contains("Болгарский", ignoreCase = true) -> true
+        name.contains("Зашагивания", ignoreCase = true) -> true
+        name.contains("Тяга гири", ignoreCase = true) -> true
+        name.contains("Отжимания от скамьи", ignoreCase = true) -> true
+        name.contains("Подъём на носки", ignoreCase = true) -> true
+        name.contains("Lunge", ignoreCase = true) -> true
+        name.contains("Single", ignoreCase = true) -> true
+        name.contains("One-arm", ignoreCase = true) -> true
+        name.contains("Bulgarian", ignoreCase = true) -> true
+        else -> false
     }
 
     fun logWorkoutPast(
@@ -390,7 +443,7 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
         return result
     }
 
-        private fun mapMuscleToGroup(m: String): String? = when {
+    private fun mapMuscleToGroup(m: String): String? = when {
         m.contains("бицепс бедра") || m.contains("hamstring") -> "бицепс бедра"
         m.contains("грудь") || m.contains("chest") || m.contains("pectoral") -> "грудь"
         m.contains("спин") || m.contains("поясниц") || m.contains("трапец") ||
@@ -417,36 +470,11 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
         return db.foodDao().flowForDay(dayStart, dayEnd)
     }
 
-        fun addFoodEntry(entry: FoodEntryEntity) {
+    fun addFoodEntry(entry: FoodEntryEntity) {
         viewModelScope.launch {
             db.foodDao().insertEntry(entry)
             checkNutritionAchievements()
         }
-            // ============================ УМНЫЙ КОУЧ ============================
-
-    fun getLifeScore(): LifeScoreEngine.LifeScore? {
-        val p = profile.value ?: return null
-        return LifeScoreEngine.compute(
-            profile = p,
-            foodEntries = allFoodEntries.value,
-            waterLogs = allWaterLogs.value,
-            logs = logs.value,
-            checkIns = checkIns.value,
-            weightLogs = weights.value
-        )
-    }
-
-    fun getCoachAdvice(): List<CoachAdvisor.Advice> {
-        val p = profile.value ?: return emptyList()
-        return CoachAdvisor.getAdvice(
-            profile = p,
-            logs = logs.value,
-            checkIns = checkIns.value,
-            foodEntries = allFoodEntries.value,
-            waterLogs = allWaterLogs.value,
-            weightLogs = weights.value
-        )
-    }
     }
 
     fun deleteFoodEntry(entry: FoodEntryEntity) {
@@ -502,12 +530,8 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
             val readiness = calcReadiness(sleepHours, sleepQuality, wellbeing, soreness, stress)
             db.checkInDao().save(
                 CheckInEntity(
-                    date = today,
-                    sleepHours = sleepHours,
-                    sleepQuality = sleepQuality,
-                    wellbeing = wellbeing,
-                    soreness = soreness,
-                    stress = stress,
+                    date = today, sleepHours = sleepHours, sleepQuality = sleepQuality,
+                    wellbeing = wellbeing, soreness = soreness, stress = stress,
                     readiness = readiness
                 )
             )
@@ -526,13 +550,9 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
             sleepHours <= 9 -> 100.0
             else -> 85.0
         }
-        val qualityScore = (sleepQuality - 1) * 25.0
-        val wellScore = (wellbeing - 1) * 25.0
-        val sorenessScore = (soreness - 1) * 25.0
-        val stressScore = (stress - 1) * 25.0
-        return (0.35 * sleepScore + 0.15 * qualityScore +
-            0.20 * wellScore + 0.15 * sorenessScore + 0.15 * stressScore)
-            .toInt().coerceIn(0, 100)
+        return (0.35 * sleepScore + 0.15 * ((sleepQuality - 1) * 25.0) +
+            0.20 * ((wellbeing - 1) * 25.0) + 0.15 * ((soreness - 1) * 25.0) +
+            0.15 * ((stress - 1) * 25.0)).toInt().coerceIn(0, 100)
     }
 
     suspend fun hasCheckInToday(): Boolean {
@@ -560,15 +580,15 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
         val data = BackupManager.fromJson(json) ?: return false
         return BackupManager.importData(db, data)
     }
-        // ============================ HEALTH CONNECT ============================
+
+    // ============================ HEALTH CONNECT ============================
 
     fun isHealthConnectAvailable(): Boolean = healthRepo.isAvailable()
-
     fun healthConnectPermissions(): Set<String> = healthRepo.getRequiredPermissions()
-
     suspend fun hasHealthConnectPermissions(): Boolean = healthRepo.hasAllPermissions()
 
-    /** Читает вес из Health Connect и сохраняет в профиль, если он изменился. */
+    private val healthRepo = com.example.coach.data.HealthConnectRepository(app)
+
     suspend fun syncWeightFromHealthConnect(): Boolean {
         val weight = healthRepo.readLatestWeight() ?: return false
         val current = db.profile().get() ?: return false
@@ -582,26 +602,20 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
         return false
     }
 
-    /** Записывает текущий вес из профиля в Health Connect. */
     suspend fun writeWeightToHealthConnect() {
         val p = db.profile().get() ?: return
         healthRepo.writeWeight(p.weightKg)
     }
 
     suspend fun readStepsFromHealthConnect(): Int = healthRepo.readTodaySteps()
-
     suspend fun readSleepFromHealthConnect(): Double? = healthRepo.readLastNightSleepHours()
 
-        // ============================ ШАБЛОНЫ ПРИЁМОВ ПИЩИ ============================
+    // ============================ ШАБЛОНЫ ПРИЁМОВ ПИЩИ ============================
 
     fun saveFoodTemplate(name: String, mealType: String, itemsJson: String) {
         viewModelScope.launch {
             db.foodTemplateDao().insert(
-                FoodTemplateEntity(
-                    name = name,
-                    mealType = mealType,
-                    itemsJson = itemsJson
-                )
+                FoodTemplateEntity(name = name, mealType = mealType, itemsJson = itemsJson)
             )
         }
     }
@@ -609,73 +623,91 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
     fun deleteFoodTemplate(template: FoodTemplateEntity) {
         viewModelScope.launch { db.foodTemplateDao().delete(template) }
     }
-        private suspend fun checkNutritionAchievements() {
-        val p = db.profile().get() ?: return
-        val entries = db.foodDao().allEntries()
-        val water = db.waterDao().all()
-        val unlocked = db.achievement().all().map { it.code }.toSet()
 
-        AchievementEngine.evaluateNutrition(p, entries, water, unlocked).forEach { ach ->
-            db.achievement().unlock(
-                AchievementEngine.toEntity(ach, System.currentTimeMillis())
-            )
-        }
-    }
-
-        // ============================ УМНЫЙ КОУЧ ============================
+    // ============================ УМНЫЙ КОУЧ ============================
 
     fun getLifeScore(): LifeScoreEngine.LifeScore? {
         val p = profile.value ?: return null
         return LifeScoreEngine.compute(
-            profile = p,
-            foodEntries = allFoodEntries.value,
-            waterLogs = allWaterLogs.value,
-            logs = logs.value,
-            checkIns = checkIns.value,
-            weightLogs = weights.value
+            profile = p, foodEntries = allFoodEntries.value,
+            waterLogs = allWaterLogs.value, logs = logs.value,
+            checkIns = checkIns.value, weightLogs = weights.value
         )
     }
 
     fun getCoachAdvice(): List<CoachAdvisor.Advice> {
         val p = profile.value ?: return emptyList()
         return CoachAdvisor.getAdvice(
-            profile = p,
-            logs = logs.value,
-            checkIns = checkIns.value,
-            foodEntries = allFoodEntries.value,
-            waterLogs = allWaterLogs.value,
+            profile = p, logs = logs.value, checkIns = checkIns.value,
+            foodEntries = allFoodEntries.value, waterLogs = allWaterLogs.value,
             weightLogs = weights.value
         )
     }
-        // ============================ ЧЕЛЛЕНДЖИ ============================
+
+    // ============================ ЧЕЛЛЕНДЖИ ============================
 
     fun getChallenges(): List<Challenge> {
         val p = profile.value ?: return emptyList()
         return ChallengeEngine.getChallenges(
-            profile = p,
-            logs = logs.value,
-            waterLogs = allWaterLogs.value,
-            foodEntries = allFoodEntries.value,
-            weightLogs = weights.value
+            profile = p, logs = logs.value, waterLogs = allWaterLogs.value,
+            foodEntries = allFoodEntries.value, weightLogs = weights.value
         )
     }
-        // ============================ РЕДАКТИРОВАНИЕ ПРОГРАММЫ ============================
 
-    /** Удалить упражнение из дня. */
+    // ============================ ПРОГНОЗ ВЕСА ============================
+
+    fun weightForecast(): WeightForecast? {
+        val all = weights.value
+        if (all.size < 3) return null
+        val sorted = all.sortedBy { it.date }
+        val firstDate = sorted.first().date
+        val xs = sorted.map { (it.date - firstDate) / 86_400_000.0 }
+        val ys = sorted.map { it.weightKg }
+        val n = xs.size
+        val sumX = xs.sum()
+        val sumY = ys.sum()
+        val sumXY = xs.zip(ys).sumOf { (x, y) -> x * y }
+        val sumX2 = xs.sumOf { it * it }
+        val denom = n * sumX2 - sumX * sumX
+        if (denom == 0.0) return null
+        val slope = (n * sumXY - sumX * sumY) / denom
+        val current = ys.last()
+        val perWeek = slope * 7
+        val forecast4Weeks = current + slope * 28
+        val trend = when {
+            perWeek > 0.1 -> Trend.UP
+            perWeek < -0.1 -> Trend.DOWN
+            else -> Trend.FLAT
+        }
+        return WeightForecast(
+            kgPerWeek = perWeek, currentKg = current,
+            forecast4Weeks = forecast4Weeks, trend = trend,
+            basedOnDays = xs.last().toInt()
+        )
+    }
+
+    // ============================ НУТРИЕНТЫ ============================
+
+    private suspend fun checkNutritionAchievements() {
+        val p = db.profile().get() ?: return
+        val entries = db.foodDao().allEntries()
+        val water = db.waterDao().all()
+        val unlocked = db.achievement().all().map { it.code }.toSet()
+        AchievementEngine.evaluateNutrition(p, entries, water, unlocked).forEach { ach ->
+            db.achievement().unlock(AchievementEngine.toEntity(ach, System.currentTimeMillis()))
+        }
+    }
+
+    // ============================ РЕДАКТИРОВАНИЕ ПРОГРАММЫ ============================
+
     fun deleteExercise(exerciseId: Long) {
-        viewModelScope.launch {
-            db.exercise().deleteById(exerciseId)
-        }
+        viewModelScope.launch { db.exercise().deleteById(exerciseId) }
     }
 
-    /** Изменить количество подходов у упражнения. */
     fun updateExerciseSets(exerciseId: Long, sets: Int) {
-        viewModelScope.launch {
-            db.exercise().updateSetsById(exerciseId, sets.coerceIn(1, 10))
-        }
+        viewModelScope.launch { db.exercise().updateSetsById(exerciseId, sets.coerceIn(1, 10)) }
     }
 
-    /** Изменить диапазон повторений у упражнения. */
     fun updateExerciseReps(exerciseId: Long, low: Int, high: Int) {
         viewModelScope.launch {
             if (low in 1..50 && high in low..100) {
@@ -684,14 +716,12 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Изменить время отдыха. */
     fun updateExerciseRest(exerciseId: Long, restSec: Int) {
         viewModelScope.launch {
             db.exercise().updateRestById(exerciseId, restSec.coerceIn(15, 600))
         }
     }
 
-    /** Переставить упражнение вверх или вниз. */
     fun moveExercise(dayId: Long, exercise: ExerciseEntity, direction: Int) {
         viewModelScope.launch {
             val all = db.exercise().forDay(dayId).sortedBy { it.orderIndex }
@@ -699,21 +729,17 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
             if (idx < 0) return@launch
             val newIdx = idx + direction
             if (newIdx < 0 || newIdx >= all.size) return@launch
-
             val other = all[newIdx]
-            // Меняем orderIndex местами
             db.exercise().updateExerciseOrder(exercise.id, other.orderIndex)
             db.exercise().updateExerciseOrder(other.id, exercise.orderIndex)
         }
     }
 
-    /** Добавить упражнение в день. */
     fun addExerciseToDay(dayId: Long, exerciseName: String) {
         viewModelScope.launch {
             val profile = db.profile().get() ?: return@launch
             val existing = db.exercise().forDay(dayId)
             if (existing.any { it.name == exerciseName }) return@launch
-
             val info = ExerciseLibrary.info(exerciseName)
             val nextIdx = (db.exercise().maxOrderIndex(dayId) ?: -1) + 1
             val defaultSets = if (profile.level == "ADVANCED" && info?.compound == true) 4 else 3
@@ -723,71 +749,23 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
 
             db.exercise().insert(
                 ExerciseEntity(
-                    dayId = dayId,
-                    name = exerciseName,
-                    sets = defaultSets,
-                    repsLow = repsLow,
-                    repsHigh = repsHigh,
+                    dayId = dayId, name = exerciseName, sets = defaultSets,
+                    repsLow = repsLow, repsHigh = repsHigh,
                     restSec = if (info?.compound == true) 90 else 60,
                     isCompound = info?.compound ?: false,
                     orderIndex = nextIdx,
-                    currentWeightKg = ProgramGenerator.estimateStartingWeight(exerciseName, profile)
+                    currentWeightKg = ProgramGenerator.estimateStartingWeight(exerciseName, profile),
+                    isUnilateral = detectUnilateral(exerciseName)
                 )
             )
         }
     }
 
-    /** Переименовать день. */
     fun renameDay(dayId: Long, name: String) {
         viewModelScope.launch {
             val trimmed = name.trim()
-            if (trimmed.isNotEmpty()) {
-                db.day().updateDayName(dayId, trimmed)
-            }
+            if (trimmed.isNotEmpty()) db.day().updateDayName(dayId, trimmed)
         }
-    }
-
-    // ============================ ПРОГНОЗ ВЕСА ============================
-
-    /**
-     * Линейная регрессия по последним записям веса.
-     * Возвращает прогноз или null, если данных < 3.
-     */
-    fun weightForecast(): WeightForecast? {
-        val all = weights.value
-        if (all.size < 3) return null
-
-        val sorted = all.sortedBy { it.date }
-        val firstDate = sorted.first().date
-        val xs = sorted.map { (it.date - firstDate) / 86_400_000.0 } // в днях
-        val ys = sorted.map { it.weightKg }
-
-        val n = xs.size
-        val sumX = xs.sum()
-        val sumY = ys.sum()
-        val sumXY = xs.zip(ys).sumOf { (x, y) -> x * y }
-        val sumX2 = xs.sumOf { it * it }
-        val denom = n * sumX2 - sumX * sumX
-        if (denom == 0.0) return null
-
-        val slope = (n * sumXY - sumX * sumY) / denom // кг/день
-        val current = ys.last()
-        val perWeek = slope * 7
-        val forecast4Weeks = current + slope * 28
-
-        val trend = when {
-            perWeek > 0.1 -> Trend.UP
-            perWeek < -0.1 -> Trend.DOWN
-            else -> Trend.FLAT
-        }
-
-        return WeightForecast(
-            kgPerWeek = perWeek,
-            currentKg = current,
-            forecast4Weeks = forecast4Weeks,
-            trend = trend,
-            basedOnDays = xs.last().toInt()
-        )
     }
 }
 
@@ -800,8 +778,18 @@ data class WorkoutSummary(
     val muscleLoad: Map<String, Float>
 )
 
+enum class Trend { UP, DOWN, FLAT }
+
+data class WeightForecast(
+    val kgPerWeek: Double,
+    val currentKg: Double,
+    val forecast4Weeks: Double,
+    val trend: Trend,
+    val basedOnDays: Int
+)
+
 // ==================================================================
-// ProgramGenerator — учитывает 23 флага оборудования + травмы.
+// ProgramGenerator
 // ==================================================================
 
 object ProgramGenerator {
@@ -814,58 +802,19 @@ object ProgramGenerator {
     data class GeneratedProgram(val days: List<GeneratedDay>)
 
     private val pool = mapOf(
-        "Всё тело A" to listOf(
-            "Приседания со штангой", "Жим лёжа", "Тяга штанги в наклоне",
-            "Жим стоя", "Планка"
-        ),
-        "Всё тело B" to listOf(
-            "Румынская тяга", "Отжимания на брусьях", "Подтягивания",
-            "Выпады с гантелями", "Скручивания"
-        ),
-        "Всё тело C" to listOf(
-            "Жим ногами", "Жим гантелей лёжа", "Тяга верхнего блока",
-            "Махи гантелями в стороны", "Гиперэкстензия"
-        ),
-        "Верх A" to listOf(
-            "Жим лёжа", "Тяга штанги в наклоне", "Жим гантелей сидя",
-            "Тяга верхнего блока", "Французский жим"
-        ),
-        "Низ A" to listOf(
-            "Приседания со штангой", "Румынская тяга", "Выпады с гантелями",
-            "Подъём на носки", "Планка"
-        ),
-        "Верх B" to listOf(
-            "Жим стоя", "Подтягивания", "Разведения гантелей",
-            "Тяга штанги к поясу", "Подъём на бицепс"
-        ),
-        "Низ B" to listOf(
-            "Жим ногами", "Становая тяга", "Болгарский присед",
-            "Сгибания ног лёжа", "Скручивания"
-        ),
-        "Push" to listOf(
-            "Жим лёжа", "Жим гантелей сидя", "Разведения гантелей",
-            "Французский жим", "Разгибания на трицепс"
-        ),
-        "Pull" to listOf(
-            "Подтягивания", "Тяга штанги в наклоне", "Тяга верхнего блока",
-            "Шраги", "Подъём на бицепс"
-        ),
-        "Legs" to listOf(
-            "Приседания со штангой", "Румынская тяга", "Выпады с гантелями",
-            "Подъём на носки", "Планка"
-        ),
-        "Upper" to listOf(
-            "Жим лёжа", "Тяга верхнего блока", "Жим гантелей сидя",
-            "Тяга штанги в наклоне", "Французский жим"
-        ),
-        "Lower" to listOf(
-            "Жим ногами", "Становая тяга", "Болгарский присед",
-            "Сгибания ног лёжа", "Скручивания"
-        ),
-        "Full body" to listOf(
-            "Приседания со штангой", "Жим лёжа", "Подтягивания",
-            "Жим стоя", "Планка"
-        )
+        "Всё тело A" to listOf("Приседания со штангой", "Жим лёжа", "Тяга штанги в наклоне", "Жим стоя", "Планка"),
+        "Всё тело B" to listOf("Румынская тяга", "Отжимания на брусьях", "Подтягивания", "Выпады с гантелями", "Скручивания"),
+        "Всё тело C" to listOf("Жим ногами", "Жим гантелей лёжа", "Тяга верхнего блока", "Махи гантелями в стороны", "Гиперэкстензия"),
+        "Верх A" to listOf("Жим лёжа", "Тяга штанги в наклоне", "Жим гантелей сидя", "Тяга верхнего блока", "Французский жим"),
+        "Низ A" to listOf("Приседания со штангой", "Румынская тяга", "Выпады с гантелями", "Подъём на носки", "Планка"),
+        "Верх B" to listOf("Жим стоя", "Подтягивания", "Разведения гантелей", "Тяга штанги к поясу", "Подъём на бицепс"),
+        "Низ B" to listOf("Жим ногами", "Становая тяга", "Болгарский присед", "Сгибания ног лёжа", "Скручивания"),
+        "Push" to listOf("Жим лёжа", "Жим гантелей сидя", "Разведения гантелей", "Французский жим", "Разгибания на трицепс"),
+        "Pull" to listOf("Подтягивания", "Тяга штанги в наклоне", "Тяга верхнего блока", "Шраги", "Подъём на бицепс"),
+        "Legs" to listOf("Приседания со штангой", "Румынская тяга", "Выпады с гантелями", "Подъём на носки", "Планка"),
+        "Upper" to listOf("Жим лёжа", "Тяга верхнего блока", "Жим гантелей сидя", "Тяга штанги в наклоне", "Французский жим"),
+        "Lower" to listOf("Жим ногами", "Становая тяга", "Болгарский присед", "Сгибания ног лёжа", "Скручивания"),
+        "Full body" to listOf("Приседания со штангой", "Жим лёжа", "Подтягивания", "Жим стоя", "Планка")
     )
 
     private val requiredEquipment: Map<String, List<String>> = mapOf(
@@ -921,42 +870,23 @@ object ProgramGenerator {
     )
 
     private fun hasEquipment(p: ProfileEntity, eq: String): Boolean = when (eq) {
-        "barbell" -> p.hasBarbell
-        "dumbbells" -> p.hasDumbbells
-        "kettlebell" -> p.hasKettlebell
-        "weightPlates" -> p.hasWeightPlates
-        "ezBar" -> p.hasEzBar
-        "bench" -> p.hasBench
-        "squatRack" -> p.hasSquatRack
-        "pullupBar" -> p.hasPullupBar
-        "dipBar" -> p.hasDipBar
-        "cableMachine" -> p.hasCableMachine
-        "latPulldown" -> p.hasLatPulldown
-        "legPress" -> p.hasLegPress
-        "smithMachine" -> p.hasSmithMachine
-        "hackSquat" -> p.hasHackSquat
+        "barbell" -> p.hasBarbell; "dumbbells" -> p.hasDumbbells
+        "kettlebell" -> p.hasKettlebell; "weightPlates" -> p.hasWeightPlates
+        "ezBar" -> p.hasEzBar; "bench" -> p.hasBench
+        "squatRack" -> p.hasSquatRack; "pullupBar" -> p.hasPullupBar
+        "dipBar" -> p.hasDipBar; "cableMachine" -> p.hasCableMachine
+        "latPulldown" -> p.hasLatPulldown; "legPress" -> p.hasLegPress
+        "smithMachine" -> p.hasSmithMachine; "hackSquat" -> p.hasHackSquat
         "cardioMachine" -> p.hasCardioMachine
         "resistanceBands" -> p.hasResistanceBands
-        "mat" -> p.hasMat
-        "foamRoller" -> p.hasFoamRoller
-        "medicineBall" -> p.hasMedicineBall
-        "battleRopes" -> p.hasBattleRopes
-        "plyoBox" -> p.hasPlyoBox
-        "weightVest" -> p.hasWeightVest
+        "mat" -> p.hasMat; "foamRoller" -> p.hasFoamRoller
+        "medicineBall" -> p.hasMedicineBall; "battleRopes" -> p.hasBattleRopes
+        "plyoBox" -> p.hasPlyoBox; "weightVest" -> p.hasWeightVest
         "trx" -> p.hasTrx
         "machines" -> p.hasCableMachine || p.hasLatPulldown || p.hasLegPress ||
             p.hasSmithMachine || p.hasHackSquat || p.hasCardioMachine
         else -> true
     }
-    enum class Trend { UP, DOWN, FLAT }
-
-data class WeightForecast(
-    val kgPerWeek: Double,
-    val currentKg: Double,
-    val forecast4Weeks: Double,
-    val trend: Trend,
-    val basedOnDays: Int
-)
 
     private fun available(name: String, p: ProfileEntity): Boolean {
         val req = requiredEquipment[name] ?: return true
@@ -966,17 +896,11 @@ data class WeightForecast(
     private fun stressedJoints(name: String): Set<String> = when (name) {
         "Приседания со штангой" -> setOf("knee", "back")
         "Жим лёжа", "Жим гантелей лёжа", "Жим гантелей на скамье" -> setOf("shoulder", "elbow")
-        "Становая тяга", "Румынская тяга", "Румынская с гирей", "Гиперэкстензия",
-        "Свинг гирей" -> setOf("back")
-        "Жим стоя", "Жим гантелей сидя", "Жим гири стоя", "Жим резинки стоя",
-        "Разведения гантелей", "Махи гантелями в стороны", "Шраги" -> setOf("shoulder")
-        "Подтягивания", "Отжимания на брусьях", "Отжимания TRX",
-        "Отжимания от скамьи" -> setOf("shoulder", "elbow")
-        "Тяга штанги в наклоне", "Тяга штанги к поясу", "Тяга гири к поясу",
-        "Тяга TRX", "Тяга резинки к груди", "Удары канатами" -> setOf("back", "elbow")
-        "Жим ногами", "Болгарский присед", "Выпады с гантелями",
-        "Гоблет-приседания", "Приседания с резинкой", "Приседания с блином",
-        "Стена-сидение", "Запрыгивания на ящик", "Выпрыгивания", "Бёрпи" -> setOf("knee")
+        "Становая тяга", "Румынская тяга", "Румынская с гирей", "Гиперэкстензия", "Свинг гирей" -> setOf("back")
+        "Жим стоя", "Жим гантелей сидя", "Жим гири стоя", "Жим резинки стоя", "Разведения гантелей", "Махи гантелями в стороны", "Шраги" -> setOf("shoulder")
+        "Подтягивания", "Отжимания на брусьях", "Отжимания TRX", "Отжимания от скамьи" -> setOf("shoulder", "elbow")
+        "Тяга штанги в наклоне", "Тяга штанги к поясу", "Тяга гири к поясу", "Тяга TRX", "Тяга резинки к груди", "Удары канатами" -> setOf("back", "elbow")
+        "Жим ногами", "Болгарский присед", "Выпады с гантелями", "Гоблет-приседания", "Приседания с резинкой", "Приседания с блином", "Стена-сидение", "Запрыгивания на ящик", "Выпрыгивания", "Бёрпи" -> setOf("knee")
         "Тяга верхнего блока" -> setOf("shoulder", "elbow")
         "Подъём на бицепс", "Французский жим", "Разгибания на трицепс" -> setOf("elbow")
         "Русский твист с блином" -> setOf("back")
@@ -1082,9 +1006,7 @@ data class WeightForecast(
 
         val genderMult = if (p.gender == "MALE") 1.0 else 0.65
         val levelMult = when (p.level) {
-            "BEGINNER" -> 0.5
-            "INTERMEDIATE" -> 1.0
-            else -> 1.5
+            "BEGINNER" -> 0.5; "INTERMEDIATE" -> 1.0; else -> 1.5
         }
         val raw = p.weightKg * ratio * genderMult * levelMult
         val rounded = kotlin.math.round(raw * 2) / 2.0
@@ -1102,14 +1024,3 @@ data class WeightForecast(
         return kotlin.math.max(minWeight, rounded)
     }
 }
-
-
-enum class Trend { UP, DOWN, FLAT }
-
-data class WeightForecast(
-    val kgPerWeek: Double,
-    val currentKg: Double,
-    val forecast4Weeks: Double,
-    val trend: Trend,
-    val basedOnDays: Int
-)
