@@ -372,11 +372,11 @@ fun MoreScreen(
                 "данные наружу, всё хранится локально.",
             style = MaterialTheme.typography.bodySmall
         )
-        Text(
-            "Exercise data by RepDB (repdb.co)",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.primary
-        )
+       Text(
+    "Exercise media © Gym visual — https://gymvisual.com/",
+    style = MaterialTheme.typography.bodySmall,
+    color = MaterialTheme.colorScheme.primary
+)
     }
 
     // ---- Диалог подтверждения импорта ----
@@ -453,3 +453,4 @@ private fun EquipmentToggle(
         Text(label, style = MaterialTheme.typography.bodyMedium)
     }
 }
+
