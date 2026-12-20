@@ -1,8 +1,6 @@
 package com.example.coach.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
-import android.content.Intent
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -52,6 +50,24 @@ fun WorkoutSummaryDialog(
                     SummaryMetric("🔥 Стрик", "${summary.streak}", Modifier.weight(1f))
                 }
 
+                // Калории (MET)
+                if (summary.caloriesBurned > 0) {
+                    Card(Modifier.fillMaxWidth()) {
+                        Row(
+                            Modifier.padding(12.dp).fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("🔥 Сожжено", fontWeight = FontWeight.Medium)
+                            Text(
+                                "${summary.caloriesBurned.toInt()} ккал",
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                        }
+                    }
+                }
+
                 // Новые PR
                 if (summary.newPRs.isNotEmpty()) {
                     Text(
@@ -82,24 +98,8 @@ fun WorkoutSummaryDialog(
                 }
             }
         },
-                confirmButton = {
-            Row {
-                val context = LocalContext.current
-                TextButton(onClick = {
-                    val text = "🏋️ Тренировка «${summary.dayName}» завершена!\n" +
-                        "Объём: ${summary.volume.toInt()} у.е., RPE: ${summary.rpe}\n" +
-                        "🔥 Стрик: ${summary.streak}\n" +
-                        "#Тренер"
-                    val sendIntent = Intent().apply {
-                        action = Intent.ACTION_SEND
-                        putExtra(Intent.EXTRA_TEXT, text)
-                        type = "text/plain"
-                    }
-                    context.startActivity(Intent.createChooser(sendIntent, null))
-                }) { Text("📤 Поделиться") }
-
-                TextButton(onClick = onDismiss) { Text("Отлично!") }
-            }
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Отлично!") }
         }
     )
 }
