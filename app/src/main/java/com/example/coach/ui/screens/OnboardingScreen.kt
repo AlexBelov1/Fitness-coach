@@ -21,7 +21,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,7 +35,6 @@ import com.example.coach.data.db.ProfileEntity
 import com.example.coach.service.ReminderScheduler
 import com.example.coach.ui.CoachViewModel
 import com.example.coach.ui.components.EquipmentIcon
-import kotlinx.coroutines.delay
 
 @Composable
 fun OnboardingScreen(
@@ -88,16 +86,26 @@ fun OnboardingScreen(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
                 value = weightText,
-                onValueChange = { v -> weightText = v.filter { c -> c.isDigit() || c == '.' }; weightError = false },
-                label = { Text("Вес, кг *") }, singleLine = true, isError = weightError,
+                onValueChange = { v ->
+                    weightText = v.filter { c -> c.isDigit() || c == '.' }
+                    weightError = false
+                },
+                label = { Text("Вес, кг *") },
+                singleLine = true,
+                isError = weightError,
                 supportingText = if (weightError) ({ Text("Обязательное поле") }) else null,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.weight(1f)
             )
             OutlinedTextField(
                 value = heightText,
-                onValueChange = { v -> heightText = v.filter { c -> c.isDigit() || c == '.' }; heightError = false },
-                label = { Text("Рост, см *") }, singleLine = true, isError = heightError,
+                onValueChange = { v ->
+                    heightText = v.filter { c -> c.isDigit() || c == '.' }
+                    heightError = false
+                },
+                label = { Text("Рост, см *") },
+                singleLine = true,
+                isError = heightError,
                 supportingText = if (heightError) ({ Text("Обязательное поле") }) else null,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.weight(1f)
@@ -106,28 +114,56 @@ fun OnboardingScreen(
 
         Text("Активность в быту", fontWeight = FontWeight.Medium)
         listOf(
-            "SEDENTARY" to "Сидячий", "LIGHT" to "Лёгкая",
-            "MODERATE" to "Средняя", "HIGH" to "Высокая", "ATHLETE" to "Спортсмен"
+            "SEDENTARY" to "Сидячий",
+            "LIGHT" to "Лёгкая",
+            "MODERATE" to "Средняя",
+            "HIGH" to "Высокая",
+            "ATHLETE" to "Спортсмен"
         ).forEach { (k, label) ->
-            FilterChip(p.activity == k, { p = p.copy(activity = k) }, { Text(label) }, Modifier.fillMaxWidth())
+            FilterChip(
+                selected = p.activity == k,
+                onClick = { p = p.copy(activity = k) },
+                label = { Text(label) },
+                modifier = Modifier.fillMaxWidth()
+            )
         }
 
         Text("Цель", fontWeight = FontWeight.Medium)
-        listOf("STRENGTH" to "Сила", "HYPERTROPHY" to "Масса", "FAT_LOSS" to "Жиросжигание")
-            .forEach { (k, label) ->
-                FilterChip(p.goal == k, { p = p.copy(goal = k) }, { Text(label) }, Modifier.fillMaxWidth())
-            }
+        listOf(
+            "STRENGTH" to "Сила",
+            "HYPERTROPHY" to "Масса",
+            "FAT_LOSS" to "Жиросжигание"
+        ).forEach { (k, label) ->
+            FilterChip(
+                selected = p.goal == k,
+                onClick = { p = p.copy(goal = k) },
+                label = { Text(label) },
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
 
         Text("Уровень", fontWeight = FontWeight.Medium)
-        listOf("BEGINNER" to "Новичок", "INTERMEDIATE" to "Средний", "ADVANCED" to "Продвинутый")
-            .forEach { (k, label) ->
-                FilterChip(p.level == k, { p = p.copy(level = k) }, { Text(label) }, Modifier.fillMaxWidth())
-            }
+        listOf(
+            "BEGINNER" to "Новичок",
+            "INTERMEDIATE" to "Средний",
+            "ADVANCED" to "Продвинутый"
+        ).forEach { (k, label) ->
+            FilterChip(
+                selected = p.level == k,
+                onClick = { p = p.copy(level = k) },
+                label = { Text(label) },
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
 
         Text("Тренировок в неделю: ${p.daysPerWeek}")
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             (2..6).forEach { d ->
-                FilterChip(p.daysPerWeek == d, { p = p.copy(daysPerWeek = d) }, { Text("$d") })
+                FilterChip(
+                    selected = p.daysPerWeek == d,
+                    onClick = { p = p.copy(daysPerWeek = d) },
+                    label = { Text("$d") }
+                )
             }
         }
 
@@ -164,6 +200,7 @@ fun OnboardingScreen(
         EquipmentRow("TRX-петли", p.hasTrx, "trx") { p = p.copy(hasTrx = it) }
 
         Text("Травмы и ограничения", fontWeight = FontWeight.Medium)
+        Text("Отметь проблемные зоны — упражнения с нагрузкой на них будут заменены.", style = MaterialTheme.typography.bodySmall)
         EquipmentRow("Колено", p.injuryKnee, null) { p = p.copy(injuryKnee = it) }
         EquipmentRow("Плечо", p.injuryShoulder, null) { p = p.copy(injuryShoulder = it) }
         EquipmentRow("Поясница", p.injuryBack, null) { p = p.copy(injuryBack = it) }
@@ -205,7 +242,12 @@ fun OnboardingScreen(
 }
 
 @Composable
-fun EquipmentRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+fun EquipmentRow(
+    label: String,
+    checked: Boolean,
+    flagName: String?,
+    onChange: (Boolean) -> Unit
+) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -213,6 +255,12 @@ fun EquipmentRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
             .padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        if (flagName != null) {
+            EquipmentIcon(flagName = flagName, size = 24)
+        } else {
+            Spacer(Modifier.width(24.dp))
+        }
+        Spacer(Modifier.width(8.dp))
         Checkbox(checked = checked, onCheckedChange = onChange)
         Text(label, style = MaterialTheme.typography.bodyMedium)
     }
