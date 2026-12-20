@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.coach.data.ExerciseLibrary
 import com.example.coach.domain.OneRepMax
+import com.example.coach.domain.CoachAdvisor
 import com.example.coach.ui.CoachViewModel
 import com.example.coach.ui.components.MuscleMap
 import com.example.coach.ui.Trend
@@ -83,7 +84,36 @@ fun ProfileScreen(vm: CoachViewModel) {
 
         Button({ showWeeklyReport = true }, Modifier.fillMaxWidth()) { Text("📊 Недельный отчёт") }
         Button({ showEditQuestionnaire = true }, Modifier.fillMaxWidth()) { Text("📝 Редактировать анкету") }
+        // --- Рекомендации коуча ---
+        val advice = remember(
+            logs.value, checkIns.value, allFoodEntries.value,
+            allWaterLogs.value, weights.value, profile
+        ) { vm.getCoachAdvice() }
 
+        if (advice.isNotEmpty()) {
+            Card(Modifier.fillMaxWidth()) {
+                Column(
+                    Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text("💡 Рекомендации коуча", fontWeight = FontWeight.Medium)
+                    advice.forEach { a ->
+                        Row(verticalAlignment = Alignment.Top) {
+                            Text(a.icon, modifier = Modifier.padding(end = 8.dp))
+                            Text(
+                                a.text,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = when (a.priority) {
+                                    CoachAdvisor.Priority.HIGH -> MaterialTheme.colorScheme.error
+                                    CoachAdvisor.Priority.MEDIUM -> MaterialTheme.colorScheme.onSurface
+                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        }
         // --- Основные данные ---
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
