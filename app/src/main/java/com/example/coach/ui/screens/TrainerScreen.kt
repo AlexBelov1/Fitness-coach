@@ -131,7 +131,8 @@ fun TrainerScreen(vm: CoachViewModel, profile: ProfileEntity) {
         return
     }
 
-    val idx = logs.count { it.completed } % days.size
+        // Ротация: считаем все записи (включая пропущенные), чтобы skip сдвигал ротацию
+    val idx = logs.size % days.size
     val today = days[idx]
     val exercises by vm.exercisesFor(today.id)
         .collectAsStateWithLifecycle(initialValue = emptyList())
@@ -274,9 +275,23 @@ fun TrainerScreen(vm: CoachViewModel, profile: ProfileEntity) {
                 )
             }
 
-            Spacer(Modifier.height(8.dp))
-            Button(onClick = { showLog = true }, modifier = Modifier.fillMaxWidth()) {
-                Text("Отметить тренировку")
+                        Spacer(Modifier.height(8.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Button(
+                    onClick = { showLog = true },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Отметить")
+                }
+                OutlinedButton(
+                    onClick = { vm.skipWorkout(today.name) },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Пропустить")
+                }
             }
 
             Spacer(Modifier.height(24.dp))
