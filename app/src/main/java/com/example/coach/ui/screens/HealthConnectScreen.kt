@@ -39,10 +39,7 @@ import com.example.coach.ui.CoachViewModel
 import kotlinx.coroutines.launch
 
 @Composable
-fun HealthConnectScreen(
-    vm: CoachViewModel,
-    onBack: () -> Unit
-) {
+fun HealthConnectScreen(vm: CoachViewModel, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val profile by vm.profile.collectAsStateWithLifecycle()
@@ -52,41 +49,42 @@ fun HealthConnectScreen(
     var lastSteps by remember { mutableStateOf<Int?>(null) }
     var lastSleep by remember { mutableStateOf<Double?>(null) }
 
-    // Лаунчер для запроса разрешений Health Connect
     val permissionLauncher = rememberLauncherForActivityResult(
         PermissionController.createRequestPermissionResultContract()
     ) { granted ->
         scope.launch {
-            hasPermissions = vm.hasHealthConnectPermissions()
-            if (granted.isNotEmpty()) {
-                Toast.makeText(context, "Разрешения получены", Toast.LENGTH_SHORT).show()
+            hasPermissions = try {
+                vm.hasHealthConnectPermissions()
+            } catch (_: Exception) {
+                false
             }
         }
     }
 
     LaunchedEffect(Unit) {
-        available = vm.isHealthConnectAvailable()
+        available = try {
+            vm.isHealthConnectAvailable()
+        } catch (_: Exception) {
+            false
+        }
         if (available == true) {
-            hasPermissions = vm.hasHealthConnectPermissions()
+            hasPermissions = try {
+                vm.hasHealthConnectPermissions()
+            } catch (_: Exception) {
+                false
+            }
         }
     }
 
     Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
                 Icon(Icons.Default.ArrowBack, contentDescription = "Назад")
             }
-            Text(
-                "Health Connect",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
-            )
+            Text("Health Connect", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         }
 
         when (available) {
@@ -96,15 +94,14 @@ fun HealthConnectScreen(
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("Health Connect недоступен", fontWeight = FontWeight.Medium)
                         Text(
-                            "На этом устройстве нет Health Connect или он не установлен. " +
-                                "Установите приложение Health Connect из Play Store (для Android 13 и ниже).",
+                            "На этом устройстве нет Health Connect. Установите приложение Health Connect " +
+                                "из Play Store (для Android 13 и ниже) или обновите Android до 14+.",
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
                 }
             }
             true -> {
-                // --- Статус разрешений ---
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("Разрешения", fontWeight = FontWeight.Medium)
@@ -119,7 +116,16 @@ fun HealthConnectScreen(
                         if (hasPermissions != true) {
                             Button(
                                 onClick = {
-                                    permissionLauncher.launch(vm.healthConnectPermissions())
+                                    try {
+                                        val perms = vm.healthConnectPermissions()
+                                        if (perms.isNotEmpty()) {
+                                            permissionLauncher.launch(perms)
+                                        } else {
+                                            Toast.makeText(context, "Health Connect недоступен", Toast.LENGTH_SHORT).show()
+                                        }
+                                    } catch (e: Exception) {
+                                        Toast.makeText(context, "Ошибка: ${e.message}", Toast.LENGTH_LONG).show()
+                                    }
                                 },
                                 modifier = Modifier.fillMaxWidth()
                             ) { Text("Запросить разрешения") }
@@ -127,7 +133,6 @@ fun HealthConnectScreen(
                     }
                 }
 
-                // --- Синхронизация веса ---
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("Вес", fontWeight = FontWeight.Medium)
@@ -138,52 +143,48 @@ fun HealthConnectScreen(
                         Button(
                             onClick = {
                                 scope.launch {
-                                    val changed = vm.syncWeightFromHealthConnect()
-                                    if (changed) {
+                                    try {
+                                        val changed = vm.syncWeightFromHealthConnect()
                                         Toast.makeText(
-                                            context, "✅ Вес обновлён из Health Connect",
+                                            context,
+                                            if (changed) "✅ Вес обновлён" else "Нет новых данных",
                                             Toast.LENGTH_SHORT
                                         ).show()
-                                    } else {
-                                        Toast.makeText(
-                                            context, "Нет новых данных о весе",
-                                            Toast.LENGTH_SHORT
-                                        ).show()
+                                    } catch (e: Exception) {
+                                        Toast.makeText(context, "Ошибка: ${e.message}", Toast.LENGTH_LONG).show()
                                     }
                                 }
                             },
                             enabled = hasPermissions == true,
                             modifier = Modifier.fillMaxWidth()
-                        ) { Text("📥 Загрузить вес из Health Connect") }
+                        ) { Text("📥 Загрузить вес") }
 
                         OutlinedButton(
                             onClick = {
                                 scope.launch {
-                                    vm.writeWeightToHealthConnect()
-                                    Toast.makeText(
-                                        context, "✅ Вес записан в Health Connect",
-                                        Toast.LENGTH_SHORT
-                                    ).show()
+                                    try {
+                                        vm.writeWeightToHealthConnect()
+                                        Toast.makeText(context, "✅ Записано", Toast.LENGTH_SHORT).show()
+                                    } catch (e: Exception) {
+                                        Toast.makeText(context, "Ошибка: ${e.message}", Toast.LENGTH_LONG).show()
+                                    }
                                 }
                             },
                             enabled = hasPermissions == true,
                             modifier = Modifier.fillMaxWidth()
-                        ) { Text("📤 Записать вес в Health Connect") }
+                        ) { Text("📤 Записать вес") }
                     }
                 }
 
-                // --- Шаги ---
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("Шаги за сегодня", fontWeight = FontWeight.Medium)
-                        Text(
-                            lastSteps?.let { "$it шагов" } ?: "Нажми, чтобы загрузить",
-                            style = MaterialTheme.typography.bodySmall
-                        )
+                        Text(lastSteps?.let { "$it шагов" } ?: "Нажми, чтобы загрузить",
+                            style = MaterialTheme.typography.bodySmall)
                         Button(
                             onClick = {
                                 scope.launch {
-                                    lastSteps = vm.readStepsFromHealthConnect()
+                                    lastSteps = try { vm.readStepsFromHealthConnect() } catch (_: Exception) { 0 }
                                 }
                             },
                             enabled = hasPermissions == true,
@@ -192,18 +193,15 @@ fun HealthConnectScreen(
                     }
                 }
 
-                // --- Сон ---
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("Сон за прошлую ночь", fontWeight = FontWeight.Medium)
-                        Text(
-                            lastSleep?.let { "${"%.1f".format(it)} ч" } ?: "Нажми, чтобы загрузить",
-                            style = MaterialTheme.typography.bodySmall
-                        )
+                        Text(lastSleep?.let { "${"%.1f".format(it)} ч" } ?: "Нажми, чтобы загрузить",
+                            style = MaterialTheme.typography.bodySmall)
                         Button(
                             onClick = {
                                 scope.launch {
-                                    lastSleep = vm.readSleepFromHealthConnect()
+                                    lastSleep = try { vm.readSleepFromHealthConnect() } catch (_: Exception) { null }
                                 }
                             },
                             enabled = hasPermissions == true,
@@ -212,11 +210,9 @@ fun HealthConnectScreen(
                     }
                 }
 
-                // --- Пояснение ---
                 Text(
-                    "Health Connect — это системный сервис Android, который хранит данные о здоровье. " +
-                        "Приложение читает вес, шаги и сон, чтобы автоматически обновлять профиль и давать " +
-                        "более точные рекомендации. Данные никуда не отправляются, всё остаётся на устройстве.",
+                    "Health Connect — системный сервис Android. Приложение читает вес, шаги и сон " +
+                        "для обновления профиля и рекомендаций. Данные никуда не отправляются.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
