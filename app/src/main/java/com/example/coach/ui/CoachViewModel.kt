@@ -29,7 +29,7 @@ import com.example.coach.domain.Phase
 import com.example.coach.domain.TdeeEngine
 import com.example.coach.domain.CoachAdvisor
 import com.example.coach.domain.LifeScoreEngine
-import com.example.coach.widget.TrainerWidget
+import com.example.coach.widget.CoachWidget
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -232,7 +232,7 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
                 muscleLoad = muscleLoadFromSets(setLogs)
             )
 
-            runCatching { TrainerWidget().updateAll(getApplication()) }
+            runCatching { CoachWidget().updateAll(getApplication()) }
         }
     }
 
@@ -258,7 +258,7 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
             )
             db.setLog().insertAll(setLogs.map { it.copy(entryId = entryId) })
 
-            runCatching { TrainerWidget().updateAll(getApplication()) }
+            runCatching { CoachWidget().updateAll(getApplication()) }
         }
     }
 
