@@ -1,6 +1,7 @@
 package com.example.coach.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -34,13 +35,32 @@ fun ExerciseLibraryScreen() {
     var query by remember { mutableStateOf("") }
     var expanded by remember { mutableStateOf<String?>(null) }
 
-    val list = remember(query) {
-        ExerciseLibrary.all.values
+    val all = ExerciseLibrary.all
+
+    if (all.isEmpty()) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("Библиотека не загружена", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Файл exercises.json не найден в assets. Проверь его наличие.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        return
+    }
+
+    val list = remember(query, all) {
+        all.values
             .filter { query.isBlank() || it.name.contains(query, ignoreCase = true) }
             .sortedBy { it.name }
     }
 
     Column(Modifier.fillMaxSize().padding(16.dp)) {
+        Text("Упражнений: ${all.size}", style = MaterialTheme.typography.bodySmall)
+        Spacer(Modifier.height(4.dp))
+
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
@@ -87,15 +107,27 @@ fun ExerciseInfoCard(info: ExerciseInfo, isExpanded: Boolean, onClick: () -> Uni
             }
             if (isExpanded) {
                 Text("Техника", fontWeight = FontWeight.Medium)
-                Text(info.technique, style = MaterialTheme.typography.bodySmall)
-                Text("Типичные ошибки", fontWeight = FontWeight.Medium)
-                info.commonMistakes.forEach {
-                    Text("• $it", style = MaterialTheme.typography.bodySmall)
+                if (info.technique.isBlank()) {
+                    Text(
+                        "Описание техники отсутствует",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    Text(info.technique, style = MaterialTheme.typography.bodySmall)
                 }
-                Text(
-                    "Альтернативы: ${info.alternatives.joinToString()}",
-                    style = MaterialTheme.typography.bodySmall
-                )
+                if (info.commonMistakes.isNotEmpty()) {
+                    Text("Типичные ошибки", fontWeight = FontWeight.Medium)
+                    info.commonMistakes.forEach {
+                        Text("• $it", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                if (info.alternatives.isNotEmpty()) {
+                    Text(
+                        "Альтернативы: ${info.alternatives.joinToString()}",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
             }
         }
     }
