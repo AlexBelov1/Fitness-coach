@@ -58,15 +58,6 @@ fun OnboardingScreen(
     var weightError by remember { mutableStateOf(false) }
     var heightError by remember { mutableStateOf(false) }
 
-    LaunchedEffect(weightText, heightText) {
-        val w = weightText.toDoubleOrNull()
-        val h = heightText.toDoubleOrNull()
-        if (w != null && w > 0 && h != null && h > 0 && !editMode) {
-            delay(500)
-            vm.saveProfileSilent(p.copy(weightKg = w, heightCm = h))
-        }
-    }
-
     Column(
         Modifier
             .fillMaxSize()
