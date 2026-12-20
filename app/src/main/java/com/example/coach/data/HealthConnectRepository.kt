@@ -1,7 +1,7 @@
 package com.example.coach.data
 
-import androidx.health.connect.client.records.metadata.Metadata
 import android.content.Context
+import android.util.Log
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.SleepSessionRecord
@@ -16,71 +16,75 @@ import java.time.ZonedDateTime
 
 class HealthConnectRepository(private val context: Context) {
 
-    /** Проверяет, доступен ли Health Connect на устройстве. */
+    private val TAG = "HealthConnectRepo"
+
     fun isAvailable(): Boolean {
-        val status = HealthConnectClient.getSdkStatus(context)
-        return status == HealthConnectClient.SDK_AVAILABLE
+        return try {
+            val status = HealthConnectClient.getSdkStatus(context)
+            status == HealthConnectClient.SDK_AVAILABLE
+        } catch (e: Exception) {
+            Log.e(TAG, "isAvailable failed", e)
+            false
+        }
     }
 
-    /** Возвращает клиент Health Connect или null, если он недоступен. */
     fun getClientOrNull(): HealthConnectClient? {
-        return if (isAvailable()) {
-            HealthConnectClient.getOrCreate(context)
-        } else null
+        return try {
+            if (isAvailable()) HealthConnectClient.getOrCreate(context) else null
+        } catch (e: Exception) {
+            Log.e(TAG, "getClientOrNull failed", e)
+            null
+        }
     }
 
-    /** Список разрешений, которые нужно запросить у пользователя. */
-    fun getRequiredPermissions(): Set<String> = setOf(
-        HealthPermission.getReadPermission(WeightRecord::class),
-        HealthPermission.getWritePermission(WeightRecord::class),
-        HealthPermission.getReadPermission(StepsRecord::class),
-        HealthPermission.getReadPermission(SleepSessionRecord::class)
-    )
+    fun getRequiredPermissions(): Set<String> {
+        return try {
+            setOf(
+                HealthPermission.getReadPermission(WeightRecord::class),
+                HealthPermission.getWritePermission(WeightRecord::class),
+                HealthPermission.getReadPermission(StepsRecord::class),
+                HealthPermission.getReadPermission(SleepSessionRecord::class)
+            )
+        } catch (e: Exception) {
+            Log.e(TAG, "getRequiredPermissions failed", e)
+            emptySet()
+        }
+    }
 
-    /** Проверяет, выданы ли уже все необходимые разрешения. */
     suspend fun hasAllPermissions(): Boolean {
         val client = getClientOrNull() ?: return false
         return try {
             val granted = client.permissionController.getGrantedPermissions()
             granted.containsAll(getRequiredPermissions())
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.e(TAG, "hasAllPermissions failed", e)
             false
         }
     }
 
-    /**
-     * Читает последнюю запись веса из Health Connect.
-     * Возвращает вес в кг или null, если записей нет.
-     */
     suspend fun readLatestWeight(): Double? {
         val client = getClientOrNull() ?: return null
         return try {
             val now = Instant.now()
-            val start = now.minusSeconds(30L * 24 * 3600) // последние 30 дней
+            val start = now.minusSeconds(30L * 24 * 3600)
             val response = client.readRecords(
                 ReadRecordsRequest(
                     recordType = WeightRecord::class,
                     timeRangeFilter = TimeRangeFilter.between(start, now)
                 )
             )
-            response.records
-                .maxByOrNull { it.time }
-                ?.weight?.inKilograms
-        } catch (_: Exception) {
+            response.records.maxByOrNull { it.time }?.weight?.inKilograms
+        } catch (e: Exception) {
+            Log.e(TAG, "readLatestWeight failed", e)
             null
         }
     }
 
-    /**
-     * Читает суммарное количество шагов за сегодня.
-     */
     suspend fun readTodaySteps(): Int {
         val client = getClientOrNull() ?: return 0
         return try {
-            val startOfDay = ZonedDateTime.now()
-                .toLocalDate()
-                .atStartOfDay(ZoneOffset.UTC)
-                .toInstant()
+            val startOfDay = ZonedDateTime.now().toLocalDate()
+                .atStartOfDay(ZoneOffset.UTC).toInstant()
             val now = Instant.now()
             val response = client.readRecords(
                 ReadRecordsRequest(
@@ -89,20 +93,17 @@ class HealthConnectRepository(private val context: Context) {
                 )
             )
             response.records.sumOf { it.count.toInt() }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.e(TAG, "readTodaySteps failed", e)
             0
         }
     }
 
-    /**
-     * Читает длительность сна за прошлую ночь (в часах).
-     * Возвращает часы или null, если записей нет.
-     */
     suspend fun readLastNightSleepHours(): Double? {
         val client = getClientOrNull() ?: return null
         return try {
             val now = Instant.now()
-            val start = now.minusSeconds(36L * 3600) // последние 36 часов
+            val start = now.minusSeconds(36L * 3600)
             val response = client.readRecords(
                 ReadRecordsRequest(
                     recordType = SleepSessionRecord::class,
@@ -111,17 +112,14 @@ class HealthConnectRepository(private val context: Context) {
             )
             val latest = response.records.maxByOrNull { it.endTime }
             latest?.let {
-                val durationSeconds = java.time.Duration.between(it.startTime, it.endTime).seconds
-                durationSeconds / 3600.0
+                java.time.Duration.between(it.startTime, it.endTime).seconds / 3600.0
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.e(TAG, "readLastNightSleepHours failed", e)
             null
         }
     }
 
-    /**
-     * Записывает вес в Health Connect.
-     */
     suspend fun writeWeight(kg: Double) {
         val client = getClientOrNull() ?: return
         try {
@@ -133,8 +131,8 @@ class HealthConnectRepository(private val context: Context) {
                 zoneOffset = time.offset
             )
             client.insertRecords(listOf(record))
-        } catch (_: Exception) {
-            // игнорируем ошибки записи (нет разрешения, клиент недоступен и т.п.)
+        } catch (e: Exception) {
+            Log.e(TAG, "writeWeight failed", e)
         }
     }
 }
