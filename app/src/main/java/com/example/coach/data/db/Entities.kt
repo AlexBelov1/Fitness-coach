@@ -81,7 +81,8 @@ data class ExerciseEntity(
     val restSec: Int,
     val isCompound: Boolean,
     val orderIndex: Int,
-    val currentWeightKg: Double
+    val currentWeightKg: Double,
+    val isUnilateral: Boolean = false  // ← НОВОЕ: одностороннее упражнение
 )
 
 @Entity(tableName = "log_entry")
@@ -103,7 +104,10 @@ data class SetLogEntity(
     val sets: Int,
     val reps: Int,
     val weightKg: Double,
-    val rpe: Int
+    val rpe: Int,
+    val repsLeft: Int? = null,   // ← НОВОЕ: повторы левой стороны (если unilateral)
+    val repsRight: Int? = null,  // ← НОВОЕ: повторы правой стороны
+    val failed: Boolean = false  // ← НОВОЕ: не дотянул до цели
 )
 
 @Entity(tableName = "weight_log")
