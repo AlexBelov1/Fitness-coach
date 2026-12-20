@@ -436,14 +436,20 @@ private fun EquipmentToggle(
     onChange: (Boolean) -> Unit
 ) {
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 2.dp),
+        Modifier
+            .fillMaxWidth()
+            .height(44.dp)
+            .padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        // Иконка или пустой placeholder — чтобы чекбоксы стояли на одной вертикали
         if (flagName != null) {
             EquipmentIcon(flagName = flagName, size = 24)
-            Spacer(Modifier.width(8.dp))
+        } else {
+            Spacer(Modifier.width(24.dp))
         }
+        Spacer(Modifier.width(8.dp))
         Checkbox(checked = checked, onCheckedChange = onChange)
-        Text(label)
+        Text(label, style = MaterialTheme.typography.bodyMedium)
     }
 }
