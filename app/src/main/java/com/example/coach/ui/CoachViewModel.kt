@@ -390,19 +390,23 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
         return result
     }
 
-    private fun mapMuscleToGroup(m: String): String? = when {
-        m.contains("бицепс бедра") -> "бицепс бедра"
-        m.contains("грудь") -> "грудь"
-        m.contains("спин") || m.contains("поясниц") || m.contains("трапец") -> "спина"
-        m.contains("плеч") || m.contains("дельт") -> "плечи"
-        m.contains("бицепс") -> "бицепс"
-        m.contains("трицепс") -> "трицепс"
-        m.contains("пресс") || m.contains("косые") -> "пресс"
-        m.contains("квадрицепс") -> "квадрицепс"
-        m.contains("ягодиц") -> "ягодицы"
-        m.contains("голен") -> "голень"
-        m.contains("кор") -> "кор"
-        m.contains("предплеч") -> "предплечье"
+        private fun mapMuscleToGroup(m: String): String? = when {
+        m.contains("бицепс бедра") || m.contains("hamstring") -> "бицепс бедра"
+        m.contains("грудь") || m.contains("chest") || m.contains("pectoral") -> "грудь"
+        m.contains("спин") || m.contains("поясниц") || m.contains("трапец") ||
+            m.contains("lats") || m.contains("trapezius") || m.contains("rhomboid") ||
+            m.contains("back") || m.contains("erector") -> "спина"
+        m.contains("плеч") || m.contains("дельт") || m.contains("deltoid") ||
+            m.contains("shoulders") -> "плечи"
+        m.contains("бицепс") || m.contains("biceps") -> "бицепс"
+        m.contains("трицепс") || m.contains("triceps") -> "трицепс"
+        m.contains("пресс") || m.contains("косые") || m.contains("abs") ||
+            m.contains("abdominal") || m.contains("oblique") -> "пресс"
+        m.contains("квадрицепс") || m.contains("quadriceps") || m.contains("quads") -> "квадрицепс"
+        m.contains("ягодиц") || m.contains("glute") -> "ягодицы"
+        m.contains("голен") || m.contains("calf") || m.contains("calves") -> "голень"
+        m.contains("кор") || m.contains("core") -> "кор"
+        m.contains("предплеч") || m.contains("forearm") -> "предплечье"
         else -> null
     }
 
