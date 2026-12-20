@@ -32,6 +32,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,13 +47,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.coach.data.db.FoodEntryEntity
 import com.example.coach.data.db.FoodProductEntity
-import com.example.coach.data.db.FoodTemplateEntity
 import com.example.coach.data.db.ProfileEntity
 import com.example.coach.ui.CoachViewModel
-import com.example.coach.ui.screens.VoiceFoodDialog
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -114,8 +114,8 @@ fun NutritionScreen(vm: CoachViewModel, profile: ProfileEntity) {
     var showManualDialog by remember { mutableStateOf(false) }
     var showFavoritesDialog by remember { mutableStateOf(false) }
     var showTemplatesDialog by remember { mutableStateOf(false) }
-    var showVoiceDialog by remember { mutableStateOf(false) }
     var saveTemplateFor by remember { mutableStateOf<String?>(null) }
+    var showVoiceDialog by remember { mutableStateOf(false) }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -291,7 +291,7 @@ fun NutritionScreen(vm: CoachViewModel, profile: ProfileEntity) {
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("📋 Шаблоны (${templates.size})") }
                     }
-                    
+
                     OutlinedButton(
                         onClick = {
                             addDialogMeal = null
@@ -300,7 +300,7 @@ fun NutritionScreen(vm: CoachViewModel, profile: ProfileEntity) {
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("🎤 Голосовой ввод") }
-                    
+
                     OutlinedButton(
                         onClick = {
                             addDialogMeal = null
@@ -361,7 +361,7 @@ fun NutritionScreen(vm: CoachViewModel, profile: ProfileEntity) {
         )
     }
 
-    // ============ ПОИСК ============
+    // ============ ПОИСК (авто) ============
     if (showSearchDialog) {
         SearchFoodDialog(
             vm = vm,
@@ -382,7 +382,7 @@ fun NutritionScreen(vm: CoachViewModel, profile: ProfileEntity) {
                 if (favorites.isEmpty()) {
                     Text("Пока ничего не добавлено в избранное. Открой любой продукт и нажми ⭐.")
                 } else {
-                    LazyColumn(Modifier.height(300.dp)) {
+                    LazyColumn(Modifier.height(400.dp)) {
                         items(favorites) { product ->
                             Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                                 Row(
@@ -421,9 +421,9 @@ fun NutritionScreen(vm: CoachViewModel, profile: ProfileEntity) {
             title = { Text("Шаблоны приёмов пищи") },
             text = {
                 if (templates.isEmpty()) {
-                    Text("Шаблонов пока нет. Сохрани приём пищи как шаблон, чтобы потом добавить его одним нажатием.")
+                    Text("Шаблонов пока нет.")
                 } else {
-                    LazyColumn(Modifier.height(300.dp)) {
+                    LazyColumn(Modifier.height(400.dp)) {
                         items(templates) { template ->
                             val items = parseTemplate(template.itemsJson)
                             val totalCal = items.sumOf { it.cal }
@@ -464,11 +464,7 @@ fun NutritionScreen(vm: CoachViewModel, profile: ProfileEntity) {
                                             )
                                         }
                                     }
-                                    Toast.makeText(
-                                        context,
-                                        "Добавлено ${items.size} продуктов",
-                                        Toast.LENGTH_SHORT
-                                    ).show()
+                                    Toast.makeText(context, "Добавлено ${items.size}", Toast.LENGTH_SHORT).show()
                                 }) { Text("Применить") }
                             }
                         }
@@ -489,13 +485,9 @@ fun NutritionScreen(vm: CoachViewModel, profile: ProfileEntity) {
                 val entries = foodEntries.filter { it.mealType == templateMeal }
                 val items = entries.map {
                     TemplateItem(
-                        name = it.productName,
-                        grams = it.grams,
-                        cal = it.calories,
-                        prot = it.proteins,
-                        fat = it.fats,
-                        carb = it.carbs,
-                        barcode = it.barcode
+                        name = it.productName, grams = it.grams,
+                        cal = it.calories, prot = it.proteins,
+                        fat = it.fats, carb = it.carbs, barcode = it.barcode
                     )
                 }
                 val json = Gson().toJson(items)
@@ -535,10 +527,11 @@ fun NutritionScreen(vm: CoachViewModel, profile: ProfileEntity) {
                 )
                 showManualDialog = false
             }
-            
         )
     }
-        if (showVoiceDialog) {
+
+    // ============ ГОЛОС ============
+    if (showVoiceDialog) {
         VoiceFoodDialog(
             vm = vm,
             mealType = portionMeal,
@@ -556,9 +549,7 @@ private fun parseTemplate(json: String): List<TemplateItem> {
     return try {
         val type = object : TypeToken<List<TemplateItem>>() {}.type
         Gson().fromJson<List<TemplateItem>>(json, type) ?: emptyList()
-    } catch (_: Exception) {
-        emptyList()
-    }
+    } catch (_: Exception) { emptyList() }
 }
 
 @Composable
@@ -578,18 +569,14 @@ private fun SaveTemplateDialog(
                     style = MaterialTheme.typography.bodySmall
                 )
                 OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Название шаблона") },
-                    singleLine = true,
+                    value = name, onValueChange = { name = it },
+                    label = { Text("Название шаблона") }, singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
         },
         confirmButton = {
-            TextButton(onClick = {
-                if (name.isNotBlank()) onSave(name.trim())
-            }) { Text("Сохранить") }
+            TextButton(onClick = { if (name.isNotBlank()) onSave(name.trim()) }) { Text("Сохранить") }
         },
         dismissButton = { TextButton(onDismiss) { Text("Отмена") } }
     )
@@ -656,6 +643,11 @@ fun PortionDialog(
     )
 }
 
+/**
+ * Поиск с автоподгрузкой (debounce 400 мс).
+ * Показывает результаты сразу по мере ввода, без кнопки "Найти".
+ * Большое окно (fillMaxHeight 0.8f).
+ */
 @Composable
 fun SearchFoodDialog(
     vm: CoachViewModel,
@@ -667,52 +659,79 @@ fun SearchFoodDialog(
     var loading by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
-    fun doSearch() {
-        if (query.isBlank()) return
-        loading = true
-        scope.launch {
-            results = vm.searchFoodProducts(query)
+    LaunchedEffect(query) {
+        if (query.isBlank()) {
+            results = emptyList()
             loading = false
+            return@LaunchedEffect
         }
+        loading = true
+        delay(400) // debounce
+        try {
+            results = vm.searchFoodProducts(query)
+        } catch (_: Exception) {
+            results = emptyList()
+        }
+        loading = false
     }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Поиск продукта") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(
-                        value = query, onValueChange = { query = it },
-                        label = { Text("Название") }, singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Button({ doSearch() }) { Text("Найти") }
-                }
+            Column(
+                Modifier.fillMaxHeight(0.8f),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    label = { Text("Название продукта") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
                 if (loading) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator()
                         Spacer(Modifier.width(8.dp))
-                        Text("Поиск…")
+                        Text("Поиск…", style = MaterialTheme.typography.bodySmall)
                     }
                 }
+
                 if (results.isNotEmpty()) {
-                    LazyColumn(Modifier.height(240.dp)) {
+                    LazyColumn(
+                        Modifier.fillMaxWidth().weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
                         items(results) { product ->
-                            Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-                                Text(product.name, fontWeight = FontWeight.Medium)
-                                Text(
-                                    "${product.caloriesPer100g.roundToInt()} ккал/100г" +
-                                        (product.brand?.let { " · $it" } ?: ""),
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                                TextButton({ onPick(product) }) { Text("Выбрать") }
+                            Card(
+                                Modifier.fillMaxWidth(),
+                                onClick = { onPick(product) }
+                            ) {
+                                Column(Modifier.padding(10.dp)) {
+                                    Text(product.name, fontWeight = FontWeight.Medium)
+                                    Text(
+                                        "${product.caloriesPer100g.roundToInt()} ккал/100г" +
+                                            (product.brand?.let { " · $it" } ?: ""),
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
                             }
                         }
                     }
                 } else if (!loading && query.isNotBlank()) {
-                    Text("Ничего не найдено", style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        "Ничего не найдено. Попробуй другое название.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else if (query.isBlank()) {
+                    Text(
+                        "Введи название продукта — результаты появятся по мере ввода.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         },
@@ -737,7 +756,10 @@ fun ManualFoodDialog(
         onDismissRequest = onDismiss,
         title = { Text("Новый продукт") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 OutlinedTextField(name, { name = it }, label = { Text("Название") },
                     singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(cal, { cal = it.filter { c -> c.isDigit() || c == '.' } },
