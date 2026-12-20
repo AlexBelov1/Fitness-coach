@@ -222,3 +222,6 @@ fun HealthConnectScreen(vm: CoachViewModel, onBack: () -> Unit) {
         }
     }
 }
+
+Log.d("HealthConnect", "SDK status: ${HealthConnectClient.getSdkStatus(context)}")
+Log.d("HealthConnect", "Granted permissions: ${client.permissionController.getGrantedPermissions()}")
