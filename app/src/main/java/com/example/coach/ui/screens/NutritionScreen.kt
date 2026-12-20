@@ -49,6 +49,7 @@ import com.example.coach.data.db.FoodProductEntity
 import com.example.coach.data.db.FoodTemplateEntity
 import com.example.coach.data.db.ProfileEntity
 import com.example.coach.ui.CoachViewModel
+import com.example.coach.ui.screens.VoiceFoodDialog
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
@@ -113,6 +114,7 @@ fun NutritionScreen(vm: CoachViewModel, profile: ProfileEntity) {
     var showManualDialog by remember { mutableStateOf(false) }
     var showFavoritesDialog by remember { mutableStateOf(false) }
     var showTemplatesDialog by remember { mutableStateOf(false) }
+    var showVoiceDialog by remember { mutableStateOf(false) }
     var saveTemplateFor by remember { mutableStateOf<String?>(null) }
 
     Column(
@@ -289,7 +291,16 @@ fun NutritionScreen(vm: CoachViewModel, profile: ProfileEntity) {
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("📋 Шаблоны (${templates.size})") }
                     }
-
+                    
+                    OutlinedButton(
+                        onClick = {
+                            addDialogMeal = null
+                            portionMeal = mealType
+                            showVoiceDialog = true
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("🎤 Голосовой ввод") }
+                    
                     OutlinedButton(
                         onClick = {
                             addDialogMeal = null
@@ -523,6 +534,19 @@ fun NutritionScreen(vm: CoachViewModel, profile: ProfileEntity) {
                     )
                 )
                 showManualDialog = false
+            }
+            
+        )
+    }
+        if (showVoiceDialog) {
+        VoiceFoodDialog(
+            vm = vm,
+            mealType = portionMeal,
+            onDismiss = { showVoiceDialog = false },
+            onResult = { entry ->
+                vm.addFoodEntry(entry)
+                showVoiceDialog = false
+                Toast.makeText(context, "✅ Добавлено: ${entry.productName}", Toast.LENGTH_SHORT).show()
             }
         )
     }
