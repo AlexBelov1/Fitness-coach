@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -704,10 +705,10 @@ fun SearchFoodDialog(
                         Modifier.fillMaxWidth().weight(1f),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        items(results) { product ->
+                                                items(results) { product ->
                             Card(
-                                Modifier.fillMaxWidth(),
-                                onClick = { onPick(product) }
+                                onClick = { onPick(product) },
+                                modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(Modifier.padding(10.dp)) {
                                     Text(product.name, fontWeight = FontWeight.Medium)
