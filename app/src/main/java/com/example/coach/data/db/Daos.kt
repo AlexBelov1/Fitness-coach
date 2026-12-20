@@ -31,6 +31,11 @@ interface DayDao {
     suspend fun forProgram(pid: Long): List<WorkoutDayEntity>
     @Insert suspend fun insert(d: WorkoutDayEntity): Long
     @Query("DELETE FROM workout_day WHERE programId=:pid") suspend fun clearFor(pid: Long)
+    @Query("DELETE FROM workout_day WHERE id = :dayId") suspend fun deleteById(dayId: Long)
+    @Query("UPDATE workout_day SET orderIndex = :index WHERE id = :dayId")
+    suspend fun updateDayOrder(dayId: Long, index: Int)
+    @Query("UPDATE workout_day SET name = :name WHERE id = :dayId")
+    suspend fun updateDayName(dayId: Long, name: String)
 }
 
 @Dao
@@ -51,6 +56,17 @@ interface ExerciseDao {
     @Query("UPDATE exercise SET name=:newName WHERE dayId=:did AND name=:oldName")
     suspend fun swapExercise(did: Long, oldName: String, newName: String)
     @Query("DELETE FROM exercise WHERE dayId=:did") suspend fun clearFor(did: Long)
+    @Query("DELETE FROM exercise WHERE id = :exerciseId") suspend fun deleteById(exerciseId: Long)
+    @Query("UPDATE exercise SET orderIndex = :index WHERE id = :exerciseId")
+    suspend fun updateExerciseOrder(exerciseId: Long, index: Int)
+    @Query("UPDATE exercise SET sets = :sets WHERE id = :exerciseId")
+    suspend fun updateSetsById(exerciseId: Long, sets: Int)
+    @Query("UPDATE exercise SET repsLow = :low, repsHigh = :high WHERE id = :exerciseId")
+    suspend fun updateRepsById(exerciseId: Long, low: Int, high: Int)
+    @Query("UPDATE exercise SET restSec = :rest WHERE id = :exerciseId")
+    suspend fun updateRestById(exerciseId: Long, rest: Int)
+    @Query("SELECT MAX(orderIndex) FROM exercise WHERE dayId = :dayId")
+    suspend fun maxOrderIndex(dayId: Long): Int?
 }
 
 @Dao
