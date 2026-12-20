@@ -659,6 +659,93 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
             weightLogs = weights.value
         )
     }
+        // ============================ РЕДАКТИРОВАНИЕ ПРОГРАММЫ ============================
+
+    /** Удалить упражнение из дня. */
+    fun deleteExercise(exerciseId: Long) {
+        viewModelScope.launch {
+            db.exercise().deleteById(exerciseId)
+        }
+    }
+
+    /** Изменить количество подходов у упражнения. */
+    fun updateExerciseSets(exerciseId: Long, sets: Int) {
+        viewModelScope.launch {
+            db.exercise().updateSetsById(exerciseId, sets.coerceIn(1, 10))
+        }
+    }
+
+    /** Изменить диапазон повторений у упражнения. */
+    fun updateExerciseReps(exerciseId: Long, low: Int, high: Int) {
+        viewModelScope.launch {
+            if (low in 1..50 && high in low..100) {
+                db.exercise().updateRepsById(exerciseId, low, high)
+            }
+        }
+    }
+
+    /** Изменить время отдыха. */
+    fun updateExerciseRest(exerciseId: Long, restSec: Int) {
+        viewModelScope.launch {
+            db.exercise().updateRestById(exerciseId, restSec.coerceIn(15, 600))
+        }
+    }
+
+    /** Переставить упражнение вверх или вниз. */
+    fun moveExercise(dayId: Long, exercise: ExerciseEntity, direction: Int) {
+        viewModelScope.launch {
+            val all = db.exercise().forDay(dayId).sortedBy { it.orderIndex }
+            val idx = all.indexOfFirst { it.id == exercise.id }
+            if (idx < 0) return@launch
+            val newIdx = idx + direction
+            if (newIdx < 0 || newIdx >= all.size) return@launch
+
+            val other = all[newIdx]
+            // Меняем orderIndex местами
+            db.exercise().updateExerciseOrder(exercise.id, other.orderIndex)
+            db.exercise().updateExerciseOrder(other.id, exercise.orderIndex)
+        }
+    }
+
+    /** Добавить упражнение в день. */
+    fun addExerciseToDay(dayId: Long, exerciseName: String) {
+        viewModelScope.launch {
+            val profile = db.profile().get() ?: return@launch
+            val existing = db.exercise().forDay(dayId)
+            if (existing.any { it.name == exerciseName }) return@launch
+
+            val info = ExerciseLibrary.info(exerciseName)
+            val nextIdx = (db.exercise().maxOrderIndex(dayId) ?: -1) + 1
+            val defaultSets = if (profile.level == "ADVANCED" && info?.compound == true) 4 else 3
+            val isTime = ExerciseLibrary.isTimeBased(exerciseName)
+            val repsLow = if (isTime) 30 else 8
+            val repsHigh = if (isTime) 60 else 12
+
+            db.exercise().insert(
+                ExerciseEntity(
+                    dayId = dayId,
+                    name = exerciseName,
+                    sets = defaultSets,
+                    repsLow = repsLow,
+                    repsHigh = repsHigh,
+                    restSec = if (info?.compound == true) 90 else 60,
+                    isCompound = info?.compound ?: false,
+                    orderIndex = nextIdx,
+                    currentWeightKg = ProgramGenerator.estimateStartingWeight(exerciseName, profile)
+                )
+            )
+        }
+    }
+
+    /** Переименовать день. */
+    fun renameDay(dayId: Long, name: String) {
+        viewModelScope.launch {
+            val trimmed = name.trim()
+            if (trimmed.isNotEmpty()) {
+                db.day().updateDayName(dayId, trimmed)
+            }
+        }
+    }
 
     // ============================ ПРОГНОЗ ВЕСА ============================
 
