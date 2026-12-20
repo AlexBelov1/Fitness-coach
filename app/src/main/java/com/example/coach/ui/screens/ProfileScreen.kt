@@ -29,6 +29,8 @@ import com.example.coach.data.ExerciseLibrary
 import com.example.coach.domain.OneRepMax
 import com.example.coach.ui.CoachViewModel
 import com.example.coach.ui.components.MuscleMap
+import com.example.coach.ui.Trend
+import com.example.coach.ui.WeightForecast
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -114,7 +116,49 @@ fun ProfileScreen(vm: CoachViewModel) {
                 yFormatter = { "%.1f".format(it) }
             )
         }
-
+        // --- Прогноз веса ---
+        val forecast = remember(weights) { vm.weightForecast() }
+        if (forecast != null) {
+            Card(Modifier.fillMaxWidth()) {
+                Column(
+                    Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text("📈 Прогноз веса", fontWeight = FontWeight.Medium)
+                    Text(
+                        "Текущий: ${"%.1f".format(forecast.currentKg)} кг",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    when (forecast.trend) {
+                        Trend.FLAT -> Text(
+                            "Вес стабилен (±${"%.1f".format(kotlin.math.abs(forecast.kgPerWeek))} кг/нед)",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Trend.UP -> Text(
+                            "Тренд: +${"%.1f".format(forecast.kgPerWeek)} кг/неделю",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Trend.DOWN -> Text(
+                            "Тренд: ${"%.1f".format(forecast.kgPerWeek)} кг/неделю",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                    Text(
+                        "Через 4 недели: ${"%.1f".format(forecast.forecast4Weeks)} кг",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        "На основе ${forecast.basedOnDays} дн. наблюдений",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
         // --- ТРЕНД 1RM ПО КЛЮЧЕВЫМ УПРАЖНЕНИЯМ ---
         if (setLogs.isNotEmpty()) {
             Text("Тренд 1RM (расчётный максимум)", style = MaterialTheme.typography.titleMedium)
