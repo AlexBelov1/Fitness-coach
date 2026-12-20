@@ -13,8 +13,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.coach.domain.LifeScoreEngine
 import com.example.coach.ui.CoachViewModel
 import com.example.coach.ui.components.MuscleMap
 import java.text.SimpleDateFormat
@@ -105,11 +108,20 @@ fun WeeklyReportScreen(vm: CoachViewModel, onBack: () -> Unit) {
     }
     val avgReadiness = checkInsThisWeek.takeIf { it.isNotEmpty() }?.map { it.readiness }?.average()
 
+    // --- Life Score ---
+    val lifeScore = remember(p, allFoodEntries, allWaterLogs, logs, checkIns, weights) {
+        LifeScoreEngine.compute(
+            profile = p,
+            foodEntries = allFoodEntries,
+            waterLogs = allWaterLogs,
+            logs = logs,
+            checkIns = checkIns,
+            weightLogs = weights
+        )
+    }
+
     Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -127,7 +139,54 @@ fun WeeklyReportScreen(vm: CoachViewModel, onBack: () -> Unit) {
             style = MaterialTheme.typography.bodySmall
         )
 
-        // Workouts
+        // --- Life Score ---
+        Card(
+            Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(
+                containerColor = when {
+                    lifeScore.total >= 75 -> MaterialTheme.colorScheme.primaryContainer
+                    lifeScore.total >= 50 -> MaterialTheme.colorScheme.tertiaryContainer
+                    else -> MaterialTheme.colorScheme.errorContainer
+                }
+            )
+        ) {
+            Column(
+                Modifier.padding(16.dp).fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text("Life Score", style = MaterialTheme.typography.labelLarge)
+                Text(
+                    "${lifeScore.total} / 100",
+                    style = MaterialTheme.typography.displayMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(lifeScore.label, style = MaterialTheme.typography.titleMedium)
+                LinearProgressIndicator(
+                    progress = { lifeScore.total / 100f },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Text(
+                    lifeScore.advice,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Spacer(Modifier.height(8.dp))
+
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    ScoreComponent("Питание", lifeScore.nutritionScore)
+                    ScoreComponent("Движение", lifeScore.movementScore)
+                    ScoreComponent("Сон", lifeScore.sleepScore)
+                    ScoreComponent("Взвеш.", lifeScore.weighInScore)
+                }
+            }
+        }
+
+        // --- Workouts ---
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Тренировки", fontWeight = FontWeight.Medium)
@@ -137,7 +196,7 @@ fun WeeklyReportScreen(vm: CoachViewModel, onBack: () -> Unit) {
             }
         }
 
-        // Weight
+        // --- Weight ---
         if (weightChange != null) {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -152,7 +211,7 @@ fun WeeklyReportScreen(vm: CoachViewModel, onBack: () -> Unit) {
             }
         }
 
-        // Streak
+        // --- Streak ---
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp)) {
                 Text("🔥 Стрик", fontWeight = FontWeight.Medium)
@@ -160,7 +219,7 @@ fun WeeklyReportScreen(vm: CoachViewModel, onBack: () -> Unit) {
             }
         }
 
-        // Readiness
+        // --- Readiness ---
         if (avgReadiness != null) {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -171,7 +230,7 @@ fun WeeklyReportScreen(vm: CoachViewModel, onBack: () -> Unit) {
             }
         }
 
-        // New PRs
+        // --- New PRs ---
         if (newPRs.isNotEmpty()) {
             Text("🏆 Новые рекорды", style = MaterialTheme.typography.titleMedium)
             newPRs.forEach { (name, value) ->
@@ -187,7 +246,7 @@ fun WeeklyReportScreen(vm: CoachViewModel, onBack: () -> Unit) {
             }
         }
 
-        // Achievements
+        // --- Achievements ---
         if (achievementsThisWeek.isNotEmpty()) {
             Text("🎖 Достижения", style = MaterialTheme.typography.titleMedium)
             achievementsThisWeek.forEach { ach ->
@@ -197,12 +256,14 @@ fun WeeklyReportScreen(vm: CoachViewModel, onBack: () -> Unit) {
             }
         }
 
-        // Food
+        // --- Food ---
         if (foodEntriesThisWeek.isNotEmpty()) {
             val entriesByDay = foodEntriesThisWeek.groupBy {
-                val c = Calendar.getInstance().apply { timeInMillis = it.date }
-                c.set(Calendar.HOUR_OF_DAY, 0); c.set(Calendar.MINUTE, 0)
-                c.set(Calendar.SECOND, 0); c.set(Calendar.MILLISECOND, 0)
+                val c = Calendar.getInstance().apply {
+                    timeInMillis = it.date
+                    set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
+                    set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+                }
                 c.timeInMillis
             }
             val avgCal = entriesByDay.values.map { it.sumOf { e -> e.calories } }.average()
@@ -218,7 +279,7 @@ fun WeeklyReportScreen(vm: CoachViewModel, onBack: () -> Unit) {
             }
         }
 
-        // Water
+        // --- Water ---
         if (waterThisWeek.isNotEmpty()) {
             val avgWater = waterThisWeek.map { it.totalMl }.average()
             Card(Modifier.fillMaxWidth()) {
@@ -229,12 +290,24 @@ fun WeeklyReportScreen(vm: CoachViewModel, onBack: () -> Unit) {
             }
         }
 
-        // Muscle map
+        // --- Muscle map ---
         if (weekLoad.isNotEmpty()) {
             Text("Карта нагрузки", style = MaterialTheme.typography.titleMedium)
             MuscleMap(loadByGroup = weekLoad)
         }
 
         Spacer(Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun ScoreComponent(label: String, score: Int) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(label, style = MaterialTheme.typography.labelSmall)
+        Text(
+            "$score",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold
+        )
     }
 }
