@@ -1,6 +1,7 @@
 package com.example.coach.widget
 
 import android.content.Context
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
@@ -80,7 +81,6 @@ class CoachWidget : GlanceAppWidget() {
         val db = AppDatabase.get(context)
         val program = db.program().latest()
 
-        // Тренировка
         val days = program?.let { db.day().forProgram(it.id) } ?: emptyList()
         val logs = db.log().all()
         val workoutHint = if (days.isEmpty()) "—"
@@ -89,16 +89,13 @@ class CoachWidget : GlanceAppWidget() {
             days[idx].name.take(10)
         }
 
-        // Вода
         val todayStart = startOfDay()
         val water = db.waterDao().getForDay(todayStart)?.totalMl ?: 0
 
-        // Калории
         val dayEnd = todayStart + 24 * 3600 * 1000L
         val food = db.foodDao().allEntries().filter { it.date in todayStart until dayEnd }
         val calories = food.sumOf { it.calories }.toInt()
 
-        // Шаги пока 0 (Health Connect из виджета не читаем — сложно)
         val steps = 0
 
         return WidgetState(
@@ -120,7 +117,7 @@ class CoachWidget : GlanceAppWidget() {
     }
 }
 
-
+@Composable
 private fun WidgetMetric(
     icon: String,
     value: String,
