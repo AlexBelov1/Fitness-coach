@@ -944,3 +944,14 @@ data class WeightForecast(
         return kotlin.math.max(minWeight, rounded)
     }
 }
+
+
+enum class Trend { UP, DOWN, FLAT }
+
+data class WeightForecast(
+    val kgPerWeek: Double,
+    val currentKg: Double,
+    val forecast4Weeks: Double,
+    val trend: Trend,
+    val basedOnDays: Int
+)
