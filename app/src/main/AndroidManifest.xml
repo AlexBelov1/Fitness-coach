@@ -28,6 +28,10 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <intent-filter>
+    <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+    <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+</intent-filter>
         </activity>
 
         <service
@@ -59,6 +63,10 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+        <provider
+    android:name="androidx.health.connect.client.impl.HealthConnectContentProvider"
+    android:authorities="${applicationId}.healthconnect"
+    android:exported="false" />
 
         <!-- Health Connect rationale activity (для Android 14+ / для показа политики конфиденциальности) -->
         <activity-alias
