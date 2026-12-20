@@ -15,13 +15,13 @@ import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
-import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import com.example.coach.data.db.AppDatabase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.util.Calendar
 
 class CoachWidget : GlanceAppWidget() {
 
@@ -49,7 +49,7 @@ class CoachWidget : GlanceAppWidget() {
                         WidgetMetric(
                             icon = "🏋️",
                             value = state.workoutHint,
-                            label = "Тренировка",
+                            label = "Трен.",
                             modifier = GlanceModifier.defaultWeight()
                         )
                         WidgetMetric(
@@ -78,7 +78,6 @@ class CoachWidget : GlanceAppWidget() {
 
     private suspend fun loadState(context: Context): WidgetState {
         val db = AppDatabase.get(context)
-        val profile = db.profile().get()
         val program = db.program().latest()
 
         // Тренировка
@@ -95,18 +94,12 @@ class CoachWidget : GlanceAppWidget() {
         val water = db.waterDao().getForDay(todayStart)?.totalMl ?: 0
 
         // Калории
-        val dayEnd = todayStart + 24 * 3600 * 1000
-        val food = db.foodDao().flowForDay(todayStart, dayEnd).let { flow ->
-            // В виджете нельзя collect, поэтому читаем через suspend-запрос
-            // Используем прямой запрос через DAO (добавим метод позже, если нужно)
-            // Пока — 0, если нет прямого метода. Но у нас есть allEntries()
-            db.foodDao().allEntries().filter { it.date in todayStart until dayEnd }
-        }
+        val dayEnd = todayStart + 24 * 3600 * 1000L
+        val food = db.foodDao().allEntries().filter { it.date in todayStart until dayEnd }
         val calories = food.sumOf { it.calories }.toInt()
 
-        // Шаги — из Health Connect (если разрешено)
-        // Для простоты показываем 0, если нет доступа
-        val steps = 0 // TODO: интеграция с Health Connect в фоне
+        // Шаги пока 0 (Health Connect из виджета не читаем — сложно)
+        val steps = 0
 
         return WidgetState(
             workoutHint = workoutHint,
@@ -117,11 +110,11 @@ class CoachWidget : GlanceAppWidget() {
     }
 
     private fun startOfDay(): Long {
-        val cal = java.util.Calendar.getInstance().apply {
-            set(java.util.Calendar.HOUR_OF_DAY, 0)
-            set(java.util.Calendar.MINUTE, 0)
-            set(java.util.Calendar.SECOND, 0)
-            set(java.util.Calendar.MILLISECOND, 0)
+        val cal = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
         }
         return cal.timeInMillis
     }
@@ -151,10 +144,7 @@ private fun WidgetMetric(
         )
         Text(
             text = label,
-            style = TextStyle(
-                fontSize = androidx.compose.ui.unit.TextUnit(10f, androidx.compose.ui.unit.TextUnitType.Sp),
-                color = GlanceTheme.colors.onSurfaceVariant
-            )
+            style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant)
         )
     }
 }
