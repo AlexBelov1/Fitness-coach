@@ -1,6 +1,7 @@
 package com.example.coach.data
 
 import android.content.Context
+import android.util.Log
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -15,6 +16,8 @@ data class ExerciseInfo(
 )
 
 object ExerciseLibrary {
+
+    private const val TAG = "ExerciseLibrary"
 
     private var _all: Map<String, ExerciseInfo> = emptyMap()
     val all: Map<String, ExerciseInfo> get() = _all
@@ -72,10 +75,63 @@ object ExerciseLibrary {
         "Русский твист с блином" to "Russian Twist"
     )
 
+    private val russianAlternatives: Map<String, List<String>> = mapOf(
+        "Приседания со штангой" to listOf("Жим ногами", "Болгарский присед", "Гоблет-приседания"),
+        "Жим лёжа" to listOf("Жим гантелей лёжа", "Отжимания на брусьях", "Французский жим"),
+        "Становая тяга" to listOf("Румынская тяга", "Гиперэкстензия", "Свинг гирей"),
+        "Румынская тяга" to listOf("Становая тяга", "Сгибания ног лёжа", "Гиперэкстензия"),
+        "Жим стоя" to listOf("Жим гантелей сидя", "Жим гири стоя"),
+        "Тяга штанги в наклоне" to listOf("Тяга гири к поясу", "Тяга верхнего блока", "Тяга TRX"),
+        "Тяга штанги к поясу" to listOf("Тяга штанги в наклоне", "Тяга верхнего блока"),
+        "Жим гантелей лёжа" to listOf("Жим лёжа", "Отжимания на брусьях"),
+        "Жим гантелей на скамье" to listOf("Жим гантелей лёжа", "Жим лёжа"),
+        "Жим гантелей сидя" to listOf("Жим стоя", "Махи гантелями в стороны"),
+        "Разведения гантелей" to listOf("Жим гантелей лёжа", "Тяга резинки к груди"),
+        "Махи гантелями в стороны" to listOf("Разведение резинки", "Тяга резинки к груди"),
+        "Выпады с гантелями" to listOf("Болгарский присед", "Гоблет-приседания"),
+        "Подъём на бицепс" to listOf("Тяга резинки к груди"),
+        "Французский жим" to listOf("Разгибания на трицепс", "Отжимания на брусьях"),
+        "Шраги" to listOf("Тяга штанги к поясу"),
+        "Подъём на носки" to listOf("Приседания со штангой"),
+        "Сгибания ног лёжа" to listOf("Румынская тяга", "Гиперэкстензия"),
+        "Подтягивания" to listOf("Тяга верхнего блока", "Тяга TRX"),
+        "Отжимания на брусьях" to listOf("Жим лёжа", "Французский жим"),
+        "Отжимания от скамьи" to listOf("Отжимания на брусьях", "Французский жим"),
+        "Планка" to listOf("Боковая планка", "Скручивания", "Планка TRX"),
+        "Боковая планка" to listOf("Планка", "Скручивания"),
+        "Стена-сидение" to listOf("Приседания со штангой", "Жим ногами"),
+        "Скручивания" to listOf("Планка", "Русский твист с блином"),
+        "Гиперэкстензия" to listOf("Румынская тяга", "Становая тяга"),
+        "Жим ногами" to listOf("Приседания со штангой", "Болгарский присед", "Гоблет-приседания"),
+        "Тяга верхнего блока" to listOf("Подтягивания", "Тяга TRX", "Тяга штанги в наклоне"),
+        "Разгибания на трицепс" to listOf("Французский жим", "Отжимания на брусьях"),
+        "Болгарский присед" to listOf("Выпады с гантелями", "Приседания со штангой", "Гоблет-приседания"),
+        "Свинг гирей" to listOf("Румынская тяга", "Становая тяга"),
+        "Гоблет-приседания" to listOf("Приседания со штангой", "Жим ногами"),
+        "Жим гири стоя" to listOf("Жим стоя", "Жим гантелей сидя"),
+        "Тяга гири к поясу" to listOf("Тяга штанги в наклоне", "Тяга верхнего блока"),
+        "Румынская с гирей" to listOf("Румынская тяга", "Становая тяга"),
+        "Тяга резинки к груди" to listOf("Разведения гантелей", "Тяга верхнего блока"),
+        "Разведение резинки" to listOf("Махи гантелями в стороны", "Тяга резинки к груди"),
+        "Приседания с резинкой" to listOf("Приседания со штангой", "Гоблет-приседания"),
+        "Жим резинки стоя" to listOf("Жим стоя", "Жим гантелей сидя"),
+        "Тяга TRX" to listOf("Подтягивания", "Тяга верхнего блока"),
+        "Отжимания TRX" to listOf("Отжимания на брусьях", "Жим лёжа"),
+        "Планка TRX" to listOf("Планка", "Боковая планка"),
+        "Волны канатами" to listOf("Удары канатами", "Разведение резинки"),
+        "Удары канатами" to listOf("Волны канатами", "Скручивания"),
+        "Запрыгивания на ящик" to listOf("Выпрыгивания", "Приседания со штангой"),
+        "Выпрыгивания" to listOf("Запрыгивания на ящик", "Приседания со штангой"),
+        "Бёрпи" to listOf("Выпрыгивания", "Отжимания на брусьях"),
+        "Приседания с блином" to listOf("Гоблет-приседания", "Приседания со штангой"),
+        "Русский твист с блином" to listOf("Скручивания", "Планка")
+    )
+
     fun init(context: Context) {
         if (initialized) return
         initialized = true
         _all = loadFromJson(context)
+        Log.i(TAG, "Loaded ${_all.size} exercises")
     }
 
     fun info(name: String): ExerciseInfo? = _all[name]
@@ -83,80 +139,100 @@ object ExerciseLibrary {
     fun isTimeBased(name: String): Boolean = _all[name]?.isTimeBased ?: false
 
     private fun loadFromJson(context: Context): Map<String, ExerciseInfo> {
-        val rawEnglish = mutableMapOf<String, ExerciseInfo>()
-
+        val result = mutableMapOf<String, ExerciseInfo>()
         try {
             val jsonText = context.assets.open("exercises.json")
                 .bufferedReader().use { it.readText() }
 
             val exercisesArray: JSONArray = try {
-                JSONObject(jsonText).optJSONArray("exercises") ?: JSONArray(jsonText)
-            } catch (_: Exception) {
-                JSONArray(jsonText)
-            }
+                if (jsonText.trim().startsWith("[")) JSONArray(jsonText)
+                else JSONObject(jsonText).optJSONArray("exercises") ?: JSONArray()
+            } catch (_: Exception) { JSONArray() }
 
             for (i in 0 until exercisesArray.length()) {
-                val ex = exercisesArray.getJSONObject(i)
-                val name = ex.optString("name", "")
-                if (name.isEmpty()) continue
+                try {
+                    val ex = exercisesArray.getJSONObject(i)
+                    val name = ex.optString("name", "")
+                    if (name.isEmpty()) continue
 
-                val primaryMuscles = mutableListOf<String>()
-                ex.optJSONArray("primary_muscles")?.let { arr ->
-                    for (j in 0 until arr.length()) primaryMuscles += arr.getString(j)
+                    val primaryMuscles = mutableListOf<String>()
+                    ex.optJSONArray("primary_muscles")?.let { arr ->
+                        for (j in 0 until arr.length()) primaryMuscles += arr.getString(j)
+                    }
+
+                    val instructions = mutableListOf<String>()
+                    ex.optJSONArray("instructions")?.let { arr ->
+                        for (j in 0 until arr.length()) instructions += arr.getString(j)
+                    }
+
+                    val tips = mutableListOf<String>()
+                    ex.optJSONArray("tips")?.let { arr ->
+                        for (j in 0 until arr.length()) tips += arr.getString(j)
+                    }
+
+                    val mechanics = ex.optString("mechanic", "").lowercase()
+                    val compound = mechanics == "compound" ||
+                        name.contains("squat", true) || name.contains("deadlift", true) ||
+                        name.contains("press", true) || name.contains("row", true)
+
+                    val isTime = name.contains("plank", true) ||
+                        name.contains("wall sit", true) ||
+                        name.contains("hold", true) ||
+                        name.contains("isometric", true)
+
+                    val technique = if (instructions.isNotEmpty()) {
+                        instructions.mapIndexed { idx, s -> "${idx + 1}. $s" }.joinToString(" ")
+                    } else ex.optString("description", "")
+
+                    result[name] = ExerciseInfo(
+                        name = name,
+                        primaryMuscles = primaryMuscles,
+                        compound = compound,
+                        technique = technique,
+                        commonMistakes = tips.take(5),
+                        alternatives = emptyList(),
+                        isTimeBased = isTime
+                    )
+                } catch (e: Exception) {
+                    Log.w(TAG, "Failed to parse exercise $i", e)
                 }
-
-                val instructions = mutableListOf<String>()
-                ex.optJSONArray("instructions")?.let { arr ->
-                    for (j in 0 until arr.length()) instructions += arr.getString(j)
-                }
-
-                val tips = mutableListOf<String>()
-                ex.optJSONArray("tips")?.let { arr ->
-                    for (j in 0 until arr.length()) tips += arr.getString(j)
-                }
-
-                val mechanics = ex.optString("mechanic", "").lowercase()
-                val compound = mechanics == "compound" ||
-                    name.contains("squat", true) || name.contains("deadlift", true) ||
-                    name.contains("press", true) || name.contains("row", true)
-
-                val isTime = name.contains("plank", true) ||
-                    name.contains("wall sit", true) ||
-                    name.contains("hold", true) ||
-                    name.contains("isometric", true)
-
-                val technique = if (instructions.isNotEmpty()) {
-                    instructions.mapIndexed { idx, s -> "${idx + 1}. $s" }.joinToString(" ")
-                } else ex.optString("description", "")
-
-                rawEnglish[name] = ExerciseInfo(
-                    name = name,
-                    primaryMuscles = primaryMuscles,
-                    compound = compound,
-                    technique = technique,
-                    commonMistakes = tips.take(5),
-                    alternatives = emptyList(),
-                    isTimeBased = isTime
-                )
             }
-        } catch (_: Exception) { }
+            Log.i(TAG, "Loaded ${result.size} from JSON")
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to load exercises.json", e)
+        }
 
-        val result = mutableMapOf<String, ExerciseInfo>()
-        val usedEnglish = mutableSetOf<String>()
-
+        // Русские алиасы
         russianToEnglish.forEach { (ru, en) ->
-            rawEnglish[en]?.let { info ->
-                result[ru] = info.copy(name = ru)
-                usedEnglish += en
+            val englishInfo = result[en]
+            if (englishInfo != null) {
+                result[ru] = englishInfo.copy(
+                    name = ru,
+                    alternatives = russianAlternatives[ru] ?: emptyList()
+                )
+            } else {
+                result[ru] = fallbackRussianInfo(ru)
             }
         }
 
-        rawEnglish.forEach { (name, info) ->
-            if (name !in usedEnglish) {
-                result[name] = info
-            }
+        // Если совсем пусто — fallback на все 49 русских
+        if (result.isEmpty()) {
+            Log.w(TAG, "Empty result, using fallback")
+            return russianToEnglish.keys.associateWith { ru -> fallbackRussianInfo(ru) }
         }
 
         return result
+    }
+
+    private fun fallbackRussianInfo(ru: String): ExerciseInfo {
+        return ExerciseInfo(
+            name = ru,
+            primaryMuscles = listOf("разное"),
+            compound = true,
+            technique = "Описание техники временно отсутствует.",
+            commonMistakes = emptyList(),
+            alternatives = russianAlternatives[ru] ?: emptyList(),
+            isTimeBased = ru.contains("Планка", true) || ru.contains("Стена-сидение", true)
+        )
     }
 }
