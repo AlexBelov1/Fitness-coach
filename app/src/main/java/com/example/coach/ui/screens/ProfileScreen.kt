@@ -26,12 +26,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.coach.data.ExerciseLibrary
-import com.example.coach.domain.OneRepMax
 import com.example.coach.domain.CoachAdvisor
+import com.example.coach.domain.OneRepMax
 import com.example.coach.ui.CoachViewModel
 import com.example.coach.ui.components.MuscleMap
-import com.example.coach.ui.Trend
-import com.example.coach.ui.WeightForecast
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -43,6 +41,10 @@ fun ProfileScreen(vm: CoachViewModel) {
     val measurements by vm.measurements.collectAsStateWithLifecycle()
     val setLogs by vm.setLogs.collectAsStateWithLifecycle()
     val weekLoad by vm.weekMuscleLoad.collectAsStateWithLifecycle()
+    val logs by vm.logs.collectAsStateWithLifecycle()
+    val checkIns by vm.checkIns.collectAsStateWithLifecycle()
+    val allFoodEntries by vm.allFoodEntries.collectAsStateWithLifecycle()
+    val allWaterLogs by vm.allWaterLogs.collectAsStateWithLifecycle()
 
     val p = profile ?: return
     val dateFmt = remember { SimpleDateFormat("dd.MM.yy", Locale.getDefault()) }
@@ -76,6 +78,11 @@ fun ProfileScreen(vm: CoachViewModel) {
 
     val firstWeight = weights.firstOrNull()?.weightKg
 
+    // --- Рекомендации коуча ---
+    val advice = remember(logs, checkIns, allFoodEntries, allWaterLogs, weights, profile) {
+        vm.getCoachAdvice()
+    }
+
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -84,12 +91,8 @@ fun ProfileScreen(vm: CoachViewModel) {
 
         Button({ showWeeklyReport = true }, Modifier.fillMaxWidth()) { Text("📊 Недельный отчёт") }
         Button({ showEditQuestionnaire = true }, Modifier.fillMaxWidth()) { Text("📝 Редактировать анкету") }
-        // --- Рекомендации коуча ---
-        val advice = remember(
-            logs.value, checkIns.value, allFoodEntries.value,
-            allWaterLogs.value, weights.value, profile
-        ) { vm.getCoachAdvice() }
 
+        // --- Рекомендации коуча ---
         if (advice.isNotEmpty()) {
             Card(Modifier.fillMaxWidth()) {
                 Column(
@@ -114,16 +117,20 @@ fun ProfileScreen(vm: CoachViewModel) {
                 }
             }
         }
+
         // --- Основные данные ---
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Основные данные", fontWeight = FontWeight.Medium)
-                Text("Пол: ${if (p.gender == "MALE") "Мужской" else "Женский"}", style = MaterialTheme.typography.bodyMedium)
+                Text("Пол: ${if (p.gender == "MALE") "Мужской" else "Женский"}",
+                    style = MaterialTheme.typography.bodyMedium)
                 Text("Возраст: ${p.age}", style = MaterialTheme.typography.bodyMedium)
                 Text("Рост: ${p.heightCm} см", style = MaterialTheme.typography.bodyMedium)
-                Text("Текущий вес: ${"%.1f".format(p.weightKg)} кг", style = MaterialTheme.typography.bodyMedium)
+                Text("Текущий вес: ${"%.1f".format(p.weightKg)} кг",
+                    style = MaterialTheme.typography.bodyMedium)
                 firstWeight?.let {
-                    Text("Стартовый вес: ${"%.1f".format(it)} кг", style = MaterialTheme.typography.bodyMedium)
+                    Text("Стартовый вес: ${"%.1f".format(it)} кг",
+                        style = MaterialTheme.typography.bodyMedium)
                     val diff = p.weightKg - it
                     if (kotlin.math.abs(diff) > 0.1) {
                         Text(
@@ -146,6 +153,7 @@ fun ProfileScreen(vm: CoachViewModel) {
                 yFormatter = { "%.1f".format(it) }
             )
         }
+
         // --- Прогноз веса ---
         val forecast = remember(weights) { vm.weightForecast() }
         if (forecast != null) {
@@ -160,17 +168,17 @@ fun ProfileScreen(vm: CoachViewModel) {
                         style = MaterialTheme.typography.bodyMedium
                     )
                     when (forecast.trend) {
-                        Trend.FLAT -> Text(
+                        com.example.coach.ui.Trend.FLAT -> Text(
                             "Вес стабилен (±${"%.1f".format(kotlin.math.abs(forecast.kgPerWeek))} кг/нед)",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Trend.UP -> Text(
+                        com.example.coach.ui.Trend.UP -> Text(
                             "Тренд: +${"%.1f".format(forecast.kgPerWeek)} кг/неделю",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.primary
                         )
-                        Trend.DOWN -> Text(
+                        com.example.coach.ui.Trend.DOWN -> Text(
                             "Тренд: ${"%.1f".format(forecast.kgPerWeek)} кг/неделю",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.error
@@ -189,7 +197,8 @@ fun ProfileScreen(vm: CoachViewModel) {
                 }
             }
         }
-        // --- ТРЕНД 1RM ПО КЛЮЧЕВЫМ УПРАЖНЕНИЯМ ---
+
+        // --- Тренд 1RM ---
         if (setLogs.isNotEmpty()) {
             Text("Тренд 1RM (расчётный максимум)", style = MaterialTheme.typography.titleMedium)
             Text(
@@ -247,7 +256,6 @@ fun ProfileScreen(vm: CoachViewModel) {
                         yFormatter = { "%.1f кг".format(it) }
                     )
 
-                    // Последняя оценка и разница с первой
                     val firstRm = rmPoints.first().value
                     val lastRm = rmPoints.last().value
                     val delta = lastRm - firstRm
@@ -270,10 +278,8 @@ fun ProfileScreen(vm: CoachViewModel) {
                         }
                     }
                 } else {
-                    Text(
-                        "Пока нет данных по этому упражнению",
-                        style = MaterialTheme.typography.bodySmall
-                    )
+                    Text("Пока нет данных по этому упражнению",
+                        style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
@@ -297,7 +303,8 @@ fun ProfileScreen(vm: CoachViewModel) {
                     ) {
                         Text(name, style = MaterialTheme.typography.bodyMedium)
                         Text(
-                            if (isTime) "${value.toInt()} сек" else "${"%.1f".format(value)} кг",
+                            if (isTime) "${value.toInt()} сек"
+                            else "${"%.1f".format(value)} кг",
                             fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.bodyMedium
                         )
