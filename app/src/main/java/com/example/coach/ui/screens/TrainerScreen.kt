@@ -29,6 +29,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.MutableState
@@ -76,6 +77,15 @@ fun TrainerScreen(vm: CoachViewModel, profile: ProfileEntity) {
     var remaining by remember { mutableIntStateOf(0) }
     var total by remember { mutableIntStateOf(0) }
     var paused by remember { mutableStateOf(false) }
+    
+        // --- Шаги из Health Connect ---
+    var todaySteps by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(Unit) {
+        if (vm.isHealthConnectAvailable() && vm.hasHealthConnectPermissions()) {
+            val steps = vm.readStepsFromHealthConnect()
+            if (steps > 0) todaySteps = steps
+        }
+    }
 
     DisposableEffect(Unit) {
         val listener: (Int, Int, Boolean) -> Unit = { rem, tot, p ->
@@ -119,6 +129,32 @@ fun TrainerScreen(vm: CoachViewModel, profile: ProfileEntity) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
+                // ---- Карточка шагов ----
+        val steps = todaySteps
+        if (steps != null) {
+            Card(
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer
+                ),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    Modifier.padding(12.dp).fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        "👟 Шаги за сегодня",
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        "$steps",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
                 // ---- Баннер чек-ина ----
         if (todayCheckIn != null) {
             val readiness = todayCheckIn.readiness
