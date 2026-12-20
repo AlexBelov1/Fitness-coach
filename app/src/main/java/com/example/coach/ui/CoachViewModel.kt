@@ -29,6 +29,8 @@ import com.example.coach.domain.Phase
 import com.example.coach.domain.TdeeEngine
 import com.example.coach.domain.CoachAdvisor
 import com.example.coach.domain.LifeScoreEngine
+import com.example.coach.domain.Challenge
+import com.example.coach.domain.ChallengeEngine
 import com.example.coach.widget.CoachWidget
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -638,6 +640,18 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
             checkIns = checkIns.value,
             foodEntries = allFoodEntries.value,
             waterLogs = allWaterLogs.value,
+            weightLogs = weights.value
+        )
+    }
+        // ============================ ЧЕЛЛЕНДЖИ ============================
+
+    fun getChallenges(): List<Challenge> {
+        val p = profile.value ?: return emptyList()
+        return ChallengeEngine.getChallenges(
+            profile = p,
+            logs = logs.value,
+            waterLogs = allWaterLogs.value,
+            foodEntries = allFoodEntries.value,
             weightLogs = weights.value
         )
     }
