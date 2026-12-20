@@ -120,7 +120,7 @@ class CoachWidget : GlanceAppWidget() {
     }
 }
 
-@androidx.glance.layout.Composable
+
 private fun WidgetMetric(
     icon: String,
     value: String,
