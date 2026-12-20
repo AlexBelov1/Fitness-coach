@@ -53,6 +53,7 @@ import com.example.coach.service.ReminderScheduler
 import com.example.coach.ui.CoachViewModel
 import com.example.coach.ui.components.EquipmentIcon
 import com.example.coach.widget.TrainerWidgetReceiver
+import com.example.coach.ui.screens.ChallengesScreen
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -100,6 +101,7 @@ fun MoreScreen(
     var elbow by remember { mutableStateOf(profile.injuryElbow) }
     var showWidgetHelp by remember { mutableStateOf(false) }
     var showHealthConnect by remember { mutableStateOf(false) }
+    var showChallenges by remember { mutableStateOf(false) }
     var showImportConfirm by remember { mutableStateOf<String?>(null) }
 
     // --- Экспорт ---
@@ -160,10 +162,25 @@ fun MoreScreen(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        if (showChallenges) {
+            ChallengesScreen(vm = vm, onBack = { showChallenges = false })
+            return
+        }
         if (showHealthConnect) {
             HealthConnectScreen(vm = vm, onBack = { showHealthConnect = false })
             return
         }
+                Text("Челленджи", style = MaterialTheme.typography.headlineSmall)
+        Text(
+            "Недельные вызовы: тренировки, вода, белок, взвешивание.",
+            style = MaterialTheme.typography.bodySmall
+        )
+        Button(
+            onClick = { showChallenges = true },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("🏆 Открыть челленджи") }
+
+        Spacer(Modifier.height(20.dp))
                 Text("Health Connect", style = MaterialTheme.typography.headlineSmall)
         Text(
             "Синхронизация веса, шагов и сна с системным сервисом Android.",
