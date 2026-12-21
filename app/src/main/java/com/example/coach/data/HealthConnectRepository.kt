@@ -18,12 +18,12 @@ class HealthConnectRepository(private val context: Context) {
 
     private val TAG = "HealthConnectRepo"
 
-    fun isAvailable(): Boolean {
+       fun isAvailable(): Boolean {
         return try {
             val status = HealthConnectClient.getSdkStatus(context)
             status == HealthConnectClient.SDK_AVAILABLE
-        } catch (e: Exception) {
-            Log.e(TAG, "isAvailable failed", e)
+        } catch (t: Throwable) {
+            Log.e(TAG, "isAvailable failed: ${t.javaClass.simpleName}", t)
             false
         }
     }
@@ -31,12 +31,11 @@ class HealthConnectRepository(private val context: Context) {
     fun getClientOrNull(): HealthConnectClient? {
         return try {
             if (isAvailable()) HealthConnectClient.getOrCreate(context) else null
-        } catch (e: Exception) {
-            Log.e(TAG, "getClientOrNull failed", e)
+        } catch (t: Throwable) {
+            Log.e(TAG, "getClientOrNull failed: ${t.javaClass.simpleName}", t)
             null
         }
     }
-
     fun getRequiredPermissions(): Set<String> {
         return try {
             setOf(
