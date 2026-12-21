@@ -64,6 +64,7 @@ import com.example.coach.ui.screens.OnboardingScreen
 import com.example.coach.ui.screens.ProfileScreen
 import com.example.coach.ui.screens.ProgressScreen
 import com.example.coach.ui.screens.TrainerScreen
+import com.example.coach.util.CrashLogger
 import kotlinx.coroutines.launch
 import java.util.Calendar
 
