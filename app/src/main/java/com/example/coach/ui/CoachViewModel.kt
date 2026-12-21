@@ -615,7 +615,7 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
 
     fun isHealthConnectAvailable(): Boolean = healthRepo.isAvailable()
     fun healthConnectPermissions(): Set<String> = healthRepo.getRequiredPermissions()
-    suspend fun hasHealthConnectPermissions(): Boolean = healthRepo.hasAllPermissions()
+    fun hasHealthConnectPermissions(): Boolean = healthRepo.hasAllPermissions()
 
     suspend fun syncWeightFromHealthConnect(): Boolean {
         val weight = healthRepo.readLatestWeight() ?: return false
@@ -635,8 +635,8 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
         healthRepo.writeWeight(p.weightKg)
     }
 
-    suspend fun readStepsFromHealthConnect(): Int = healthRepo.readTodaySteps()
-    suspend fun readSleepFromHealthConnect(): Double? = healthRepo.readLastNightSleepHours()
+     fun readStepsFromHealthConnect(): Int = healthRepo.readTodaySteps()
+     fun readSleepFromHealthConnect(): Double? = healthRepo.readLastNightSleepHours()
 
     // ============================ ШАБЛОНЫ ПИТАНИЯ ============================
 
