@@ -117,6 +117,7 @@ fun MoreScreen(
     var smartStagnation by remember { mutableStateOf(profile.smartStagnationEnabled) }
     var smartGoal by remember { mutableStateOf(profile.smartGoalEnabled) }
     var useRir by remember { mutableStateOf(profile.useRir) }
+    var weekStartsMonday by remember { mutableStateOf(profile.weekStartsMonday) }
     var showImportConfirm by remember { mutableStateOf<String?>(null) }
 
     // --- Экспорт ---
@@ -181,7 +182,8 @@ fun MoreScreen(
         smartMissedEnabled = smartMissed,
         smartStagnationEnabled = smartStagnation,
         smartGoalEnabled = smartGoal,
-        useRir = useRir
+        useRir = useRir,
+        weekStartsMonday = weekStartsMonday
     )
 
     Column(
@@ -407,6 +409,22 @@ fun MoreScreen(
             onClick = { vm.saveProfile(buildUpdated()) },
             modifier = Modifier.fillMaxWidth()
         ) { Text("Сохранить шкалу усилия") }
+
+        Spacer(Modifier.height(20.dp))
+                Text("Начало недели", style = MaterialTheme.typography.headlineSmall)
+        Text(
+            "Влияет на недельный отчёт, стрики и челленджи. " +
+                "В России привычнее понедельник, в США — воскресенье.",
+            style = MaterialTheme.typography.bodySmall
+        )
+        EquipmentToggle("Неделя начинается с понедельника", weekStartsMonday, null) {
+            weekStartsMonday = it
+        }
+
+        Button(
+            onClick = { vm.saveProfile(buildUpdated()) },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Сохранить начало недели") }
 
         Spacer(Modifier.height(20.dp))
         // ============ НАПОМИНАНИЯ ============
