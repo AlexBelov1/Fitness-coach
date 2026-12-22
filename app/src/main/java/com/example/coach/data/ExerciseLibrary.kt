@@ -7,6 +7,7 @@ import org.json.JSONObject
 
 data class ExerciseInfo(
     val name: String,
+    val nameRu: String? = null,   // ← ДОБАВИТЬ
     val primaryMuscles: List<String>,
     val secondaryMuscles: List<String>,
     val equipment: String,
@@ -91,8 +92,10 @@ object ExerciseLibrary {
                     val gifUrl = ex.optString("gif_url", "").takeIf { it.isNotBlank() }
                     val imageUrl = ex.optString("image", "").takeIf { it.isNotBlank() }
 
-                    result[name] = ExerciseInfo(
-                        name = name,
+                    val nameRuFromJson = ex.optString("name_ru", "").takeIf { it.isNotBlank() }
+result[name] = ExerciseInfo(
+    name = name,
+    nameRu = nameRuFromJson ?: com.example.coach.data.ExerciseTranslator.russianName(name),
                         primaryMuscles = primaryMuscles,
                         secondaryMuscles = secondaryMuscles,
                         equipment = equipment,
