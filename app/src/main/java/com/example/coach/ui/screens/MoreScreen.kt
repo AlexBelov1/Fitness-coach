@@ -111,6 +111,11 @@ fun MoreScreen(
     var smartCheckIn by remember { mutableStateOf(profile.smartCheckInEnabled) }
     var smartWorkout by remember { mutableStateOf(profile.smartWorkoutEnabled) }
     var smartDeload by remember { mutableStateOf(profile.smartDeloadEnabled) }
+    var smartProtein by remember { mutableStateOf(profile.smartProteinEnabled) }
+    var smartStreak by remember { mutableStateOf(profile.smartStreakEnabled) }
+    var smartMissed by remember { mutableStateOf(profile.smartMissedEnabled) }
+    var smartStagnation by remember { mutableStateOf(profile.smartStagnationEnabled) }
+    var smartGoal by remember { mutableStateOf(profile.smartGoalEnabled) }
     var showImportConfirm by remember { mutableStateOf<String?>(null) }
 
     // --- Экспорт ---
@@ -169,7 +174,12 @@ fun MoreScreen(
         smartWeighinEnabled = smartWeighin,
         smartCheckInEnabled = smartCheckIn,
         smartWorkoutEnabled = smartWorkout,
-        smartDeloadEnabled = smartDeload
+        smartDeloadEnabled = smartDeload,
+        smartProteinEnabled = smartProtein,
+        smartStreakEnabled = smartStreak,
+        smartMissedEnabled = smartMissed,
+        smartStagnationEnabled = smartStagnation,
+        smartGoalEnabled = smartGoal
     )
 
     Column(
@@ -396,6 +406,11 @@ fun MoreScreen(
         EquipmentToggle("🔋 Чек-ин утром", smartCheckIn, null) { smartCheckIn = it }
         EquipmentToggle("🏋️ Тренировка вечером", smartWorkout, null) { smartWorkout = it }
         EquipmentToggle("😴 Разгрузка (если RPE растёт)", smartDeload, null) { smartDeload = it }
+        EquipmentToggle("🥩 Белок (если мало к вечеру)", smartProtein, null) { smartProtein = it }
+        EquipmentToggle("🔥 Стрик под угрозой", smartStreak, null) { smartStreak = it }
+        EquipmentToggle("🏋️ Возвращайся (если 5+ дней)", smartMissed, null) { smartMissed = it }
+        EquipmentToggle("📊 Стагнация веса (3 недели)", smartStagnation, null) { smartStagnation = it }
+        EquipmentToggle("🎯 Цель близко (85–99%)", smartGoal, null) { smartGoal = it }
 
         Button(
             onClick = { vm.saveProfile(buildUpdated()) },
