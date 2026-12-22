@@ -53,7 +53,10 @@ data class ProfileEntity(
     val smartWeighinEnabled: Boolean = true,
     val smartCheckInEnabled: Boolean = true,
     val smartWorkoutEnabled: Boolean = true,
-    val smartDeloadEnabled: Boolean = true
+    val smartDeloadEnabled: Boolean = true,
+    val selectedDiet: String = "BALANCED",
+    val fastingStartHour: Int = 12,
+    val fastingEndHour: Int = 20
 )
 
 @Entity(tableName = "program")
