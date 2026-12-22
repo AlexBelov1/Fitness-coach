@@ -54,6 +54,7 @@ import com.example.coach.ui.CoachViewModel
 import com.example.coach.ui.components.EquipmentIcon
 import com.example.coach.widget.TrainerWidgetReceiver
 import com.example.coach.ui.screens.ChallengesScreen
+import com.example.coach.ui.screens.DietPlansScreen
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -102,6 +103,7 @@ fun MoreScreen(
     var showWidgetHelp by remember { mutableStateOf(false) }
     var showHealthConnect by remember { mutableStateOf(false) }
     var showChallenges by remember { mutableStateOf(false) }
+    var showDietPlans by remember { mutableStateOf(false) }
     var smartWater by remember { mutableStateOf(profile.smartWaterEnabled) }
     var smartWeighin by remember { mutableStateOf(profile.smartWeighinEnabled) }
     var smartCheckIn by remember { mutableStateOf(profile.smartCheckInEnabled) }
@@ -172,6 +174,10 @@ fun MoreScreen(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        if (showDietPlans) {
+            DietPlansScreen(vm = vm, onBack = { showDietPlans = false })
+            return
+        }
         if (showChallenges) {
             ChallengesScreen(vm = vm, onBack = { showChallenges = false })
             return
@@ -180,6 +186,17 @@ fun MoreScreen(
             HealthConnectScreen(vm = vm, onBack = { showHealthConnect = false })
             return
         }
+                Text("Планы питания", style = MaterialTheme.typography.headlineSmall)
+        Text(
+            "Кето, средиземноморская, интервальное голодание и другие — с пересчётом КБЖУ.",
+            style = MaterialTheme.typography.bodySmall
+        )
+        Button(
+            onClick = { showDietPlans = true },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("🍽 Открыть планы питания") }
+
+        Spacer(Modifier.height(20.dp))
                 Text("Челленджи", style = MaterialTheme.typography.headlineSmall)
         Text(
             "Недельные вызовы: тренировки, вода, белок, взвешивание.",
