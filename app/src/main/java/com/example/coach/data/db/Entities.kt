@@ -48,7 +48,12 @@ data class ProfileEntity(
     val injuryBack: Boolean = false,
     val injuryElbow: Boolean = false,
     val waterGoalMl: Int = 2000,
-    val questionnaireCompleted: Boolean = false
+    val questionnaireCompleted: Boolean = false,
+    val smartWaterEnabled: Boolean = true,
+    val smartWeighinEnabled: Boolean = true,
+    val smartCheckInEnabled: Boolean = true,
+    val smartWorkoutEnabled: Boolean = true,
+    val smartDeloadEnabled: Boolean = true
 )
 
 @Entity(tableName = "program")
