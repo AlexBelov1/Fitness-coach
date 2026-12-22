@@ -187,6 +187,7 @@ object SmartReminderEngine {
                     val exerciseLogs = sets.groupBy { it.entryId }
                         .entries
                         .sortedBy { it.key }
+                        .toList()   // ← добавлено
                     if (exerciseLogs.size >= 4) {
                         val lastFourWeights = exerciseLogs.takeLast(4).mapNotNull { (_, group) ->
                             group.maxByOrNull { it.weightKg }?.weightKg
