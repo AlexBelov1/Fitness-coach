@@ -198,9 +198,14 @@ fun ExerciseDetailScreen(
                             style = MaterialTheme.typography.bodySmall
                         )
                         sets.forEachIndexed { i, s ->
+                            val repsText = if (s.repsLeft != null && s.repsRight != null) {
+                                "Л ${s.repsLeft} / П ${s.repsRight}"
+                            } else {
+                                "${s.reps}"
+                            }
                             Text(
                                 if (isTime) "Подход ${i + 1}: ${s.reps} сек (RPE ${s.rpe})"
-                                else "Подход ${i + 1}: ${"%.1f".format(s.weightKg)} кг × ${s.reps} (RPE ${s.rpe})",
+                                else "Подход ${i + 1}: ${"%.1f".format(s.weightKg)} кг × $repsText (RPE ${s.rpe})",
                                 style = MaterialTheme.typography.bodySmall
                             )
                         }
