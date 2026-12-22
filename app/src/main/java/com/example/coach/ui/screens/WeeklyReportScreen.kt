@@ -225,7 +225,7 @@ fun WeeklyReportScreen(vm: CoachViewModel, onBack: () -> Unit) {
                             "Средний RPE",
                             "%.1f".format(prevAvgRpe),
                             "%.1f".format(avgRpe),
-                            delta = (avgRpe - prevAvgRpe) * 10,
+                            delta = ((avgRpe - prevAvgRpe) * 10).toInt(),
                             isDecimal = true
                         )
                     }
