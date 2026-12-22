@@ -213,3 +213,22 @@ interface FoodTemplateDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(list: List<FoodTemplateEntity>)
 }
+@Dao
+interface GoalDao {
+    @Query("SELECT * FROM goal WHERE isArchived = 0 ORDER BY createdAt DESC")
+    fun flowActive(): Flow<List<GoalEntity>>
+
+    @Query("SELECT * FROM goal ORDER BY createdAt DESC")
+    fun flowAll(): Flow<List<GoalEntity>>
+
+    @Insert suspend fun insert(g: GoalEntity): Long
+
+    @Query("UPDATE goal SET isArchived = :archived WHERE id = :id")
+    suspend fun setArchived(id: Long, archived: Boolean)
+
+    @Query("DELETE FROM goal WHERE id = :id")
+    suspend fun delete(id: Long)
+
+    @Query("SELECT * FROM goal") suspend fun all(): List<GoalEntity>
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertAll(list: List<GoalEntity>)
+}
