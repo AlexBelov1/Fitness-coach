@@ -157,9 +157,10 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
 
     // ============================ ЛОГИРОВАНИЕ ============================
 
-    fun logWorkout(
+        fun logWorkout(
         dayName: String, completed: Boolean,
-        exercises: List<ExerciseEntity>, setLogs: List<SetLogEntity>
+        exercises: List<ExerciseEntity>, setLogs: List<SetLogEntity>,
+        note: String = ""
     ) {
         viewModelScope.launch {
                         val vol = setLogs.sumOf { sl ->
@@ -187,7 +188,8 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
                 LogEntity(
                     date = System.currentTimeMillis(), dayName = dayName,
                     completed = completed, volume = vol, rpe = avgRpe,
-                    isDeload = prog?.phase == Phase.DELOAD.name
+                    isDeload = prog?.phase == Phase.DELOAD.name,
+                    note = note
                 )
             )
             db.setLog().insertAll(setLogs.map { it.copy(entryId = entryId) })
@@ -355,7 +357,8 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
 
     fun logWorkoutPast(
         dateMs: Long, dayName: String, completed: Boolean,
-        exercises: List<ExerciseEntity>, setLogs: List<SetLogEntity>
+        exercises: List<ExerciseEntity>, setLogs: List<SetLogEntity>,
+        note: String = ""
     ) {
         viewModelScope.launch {
             val vol = setLogs.sumOf { it.sets * it.reps * it.weightKg }
@@ -367,7 +370,8 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
                 LogEntity(
                     date = dateMs, dayName = dayName,
                     completed = completed, volume = vol, rpe = avgRpe,
-                    isDeload = prog?.phase == Phase.DELOAD.name
+                    isDeload = prog?.phase == Phase.DELOAD.name,
+                    note = note
                 )
             )
             db.setLog().insertAll(setLogs.map { it.copy(entryId = entryId) })
