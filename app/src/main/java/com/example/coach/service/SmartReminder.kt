@@ -180,35 +180,36 @@ object SmartReminderEngine {
             val recentLogIds = allLogs.filter { it.date >= threeWeeksAgo }.map { it.id }.toSet()
 
             var stagnationReminder: Reminder? = null
-                        allSets.filter { it.entryId in recentLogIds }
-                .groupBy { it.exerciseName }
-                .forEach { (name, sets) ->
-                    if (stagnationReminder != null) return@forEach
-                    val exerciseLogs: List<Pair<Long, List<com.example.coach.data.db.SetLogEntity>>> =
-                        sets.groupBy { it.entryId }
-                            .entries
-                            .sortedBy { it.key }
-                            .map { it.key to it.value }
-                    if (exerciseLogs.size >= 4) {
-                        val lastFourWeights = exerciseLogs.takeLast(4).mapNotNull { (_, group) ->
-                            group.maxByOrNull { it.weightKg }?.weightKg
-                        }
-                        if (lastFourWeights.size == 4 &&
-                            lastFourWeights.distinct().size == 1 &&
-                            lastFourWeights.first() > 0
-                        ) {
-                            val info = com.example.coach.data.ExerciseLibrary.info(name)
-                            val displayName = info?.nameRu ?: name
-                            stagnationReminder = Reminder(
-                                type = "stagnation",
-                                title = "📊 Пора менять вес",
-                                text = "$displayName: ${lastFourWeights.first()} кг не меняется 3 недели. " +
-                                    "Попробуй +2.5 кг и следи за RPE.",
-                                priority = 3
-                            )
-                        }
+            val filteredSets = allSets.filter { it.entryId in recentLogIds }
+            val groupedByName = filteredSets.groupBy { it.exerciseName }
+
+            for ((name, sets) in groupedByName) {
+                if (stagnationReminder != null) break
+
+                // Группируем по entryId и сортируем по ключу
+                val groupedByEntry = sets.groupBy { it.entryId }
+                val entryKeys = groupedByEntry.keys.toList().sorted()
+                val weightsPerSession = entryKeys.mapNotNull { entryId ->
+                    val group = groupedByEntry[entryId] ?: return@mapNotNull null
+                    val best = group.maxByOrNull { it.weightKg }
+                    best?.weightKg
+                }
+
+                if (weightsPerSession.size >= 4) {
+                    val lastFour = weightsPerSession.takeLast(4)
+                    if (lastFour.distinct().size == 1 && lastFour.first() > 0) {
+                        val info = com.example.coach.data.ExerciseLibrary.info(name)
+                        val displayName = info?.nameRu ?: name
+                        stagnationReminder = Reminder(
+                            type = "stagnation",
+                            title = "📊 Пора менять вес",
+                            text = "$displayName: ${lastFour.first()} кг не меняется 3 недели. " +
+                                "Попробуй +2.5 кг и следи за RPE.",
+                            priority = 3
+                        )
                     }
                 }
+            }
             stagnationReminder?.let { result += it }
         }
 
@@ -221,13 +222,13 @@ object SmartReminderEngine {
                         "WEIGHT" -> profile.weightKg
                         "STRENGTH" -> {
                             val sets = db.setLog().forExercise(goal.exerciseName ?: "")
-                            val bests = sets.groupBy { it.entryId }.values
-                                .takeLast(3)
-                                .mapNotNull { group ->
-                                    group.maxByOrNull { it.weightKg }?.let {
-                                        OneRepMax.epley(it.weightKg, it.reps)
-                                    }
-                                }
+                            val grouped = sets.groupBy { it.entryId }
+                            val keys = grouped.keys.toList().sorted().takeLast(3)
+                            val bests = keys.mapNotNull { entryId ->
+                                val group = grouped[entryId] ?: return@mapNotNull null
+                                val best = group.maxByOrNull { it.weightKg } ?: return@mapNotNull null
+                                OneRepMax.epley(best.weightKg, best.reps)
+                            }
                             if (bests.isNotEmpty()) bests.average() else 0.0
                         }
                         else -> 0.0
@@ -264,9 +265,6 @@ object SmartReminderEngine {
     }
 }
 
-/**
- * Анти-спам: одно и то же напоминание — не чаще раза в 4 часа.
- */
 object SmartReminderPrefs {
     private const val PREFS = "smart_reminder_prefs"
     private const val MIN_INTERVAL_HOURS = 4L
