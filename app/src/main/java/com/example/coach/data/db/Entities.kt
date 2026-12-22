@@ -101,7 +101,8 @@ data class LogEntity(
     val completed: Boolean,
     val volume: Double,
     val rpe: Int,
-    val isDeload: Boolean = false
+    val isDeload: Boolean = false,
+    val note: String = ""
 )
 
 @Entity(tableName = "set_log")
