@@ -102,6 +102,11 @@ fun MoreScreen(
     var showWidgetHelp by remember { mutableStateOf(false) }
     var showHealthConnect by remember { mutableStateOf(false) }
     var showChallenges by remember { mutableStateOf(false) }
+    var smartWater by remember { mutableStateOf(profile.smartWaterEnabled) }
+    var smartWeighin by remember { mutableStateOf(profile.smartWeighinEnabled) }
+    var smartCheckIn by remember { mutableStateOf(profile.smartCheckInEnabled) }
+    var smartWorkout by remember { mutableStateOf(profile.smartWorkoutEnabled) }
+    var smartDeload by remember { mutableStateOf(profile.smartDeloadEnabled) }
     var showImportConfirm by remember { mutableStateOf<String?>(null) }
 
     // --- Экспорт ---
@@ -155,7 +160,12 @@ fun MoreScreen(
         hasMedicineBall = medBall, hasBattleRopes = battleRopes,
         hasPlyoBox = plyoBox, hasWeightVest = weightVest, hasTrx = trx,
         injuryKnee = knee, injuryShoulder = shoulder,
-        injuryBack = back, injuryElbow = elbow
+        injuryBack = back, injuryElbow = elbow,
+        smartWaterEnabled = smartWater,
+        smartWeighinEnabled = smartWeighin,
+        smartCheckInEnabled = smartCheckIn,
+        smartWorkoutEnabled = smartWorkout,
+        smartDeloadEnabled = smartDeload
     )
 
     Column(
@@ -341,6 +351,24 @@ fun MoreScreen(
         Spacer(Modifier.height(20.dp))
 
         // ============ НАПОМИНАНИЯ ============
+        Text("Умные напоминания", style = MaterialTheme.typography.headlineSmall)
+        Text(
+            "Приложение само напоминает, когда нужно — с учётом твоих данных. " +
+                "Проверка каждые 2 часа в течение дня (8:00–22:00).",
+            style = MaterialTheme.typography.bodySmall
+        )
+                EquipmentToggle("💧 Вода (если выпито мало)", smartWater, null) { smartWater = it }
+        EquipmentToggle("⚖️ Взвешивание (если >7 дней)", smartWeighin, null) { smartWeighin = it }
+        EquipmentToggle("🔋 Чек-ин утром", smartCheckIn, null) { smartCheckIn = it }
+        EquipmentToggle("🏋️ Тренировка вечером", smartWorkout, null) { smartWorkout = it }
+        EquipmentToggle("😴 Разгрузка (если RPE растёт)", smartDeload, null) { smartDeload = it }
+
+        Button(
+            onClick = { vm.saveProfile(buildUpdated()) },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Сохранить настройки напоминаний") }
+
+        Spacer(Modifier.height(20.dp))
         Text("Напоминания", style = MaterialTheme.typography.headlineSmall)
         Text("Тренировка в $hour:00 (вес — 8:00, итоги недели — Пн 10:00)",
             style = MaterialTheme.typography.bodySmall)
