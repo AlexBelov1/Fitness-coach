@@ -638,11 +638,12 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
         return BackupManager.importData(db, data)
     }
 
-    // ============================ HEALTH CONNECT ============================
+        // ============================ HEALTH CONNECT ============================
 
     fun isHealthConnectAvailable(): Boolean = healthRepo.isAvailable()
     fun healthConnectPermissions(): Set<String> = healthRepo.getRequiredPermissions()
-    fun hasHealthConnectPermissions(): Boolean = healthRepo.hasAllPermissions()
+
+    suspend fun hasHealthConnectPermissions(): Boolean = healthRepo.hasAllPermissions()
 
     suspend fun syncWeightFromHealthConnect(): Boolean {
         val weight = healthRepo.readLatestWeight() ?: return false
@@ -657,6 +658,13 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
         return false
     }
 
+    suspend fun writeWeightToHealthConnect() {
+        val p = db.profile().get() ?: return
+        healthRepo.writeWeight(p.weightKg)
+    }
+
+    suspend fun readStepsFromHealthConnect(): Int = healthRepo.readTodaySteps()
+    suspend fun readSleepFromHealthConnect(): Double? = healthRepo.readLastNightSleepHours()
     suspend fun writeWeightToHealthConnect() {
         val p = db.profile().get() ?: return
         healthRepo.writeWeight(p.weightKg)
