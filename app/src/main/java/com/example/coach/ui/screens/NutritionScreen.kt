@@ -49,6 +49,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.coach.data.db.FoodEntryEntity
 import com.example.coach.data.db.FoodProductEntity
 import com.example.coach.data.db.ProfileEntity
+import com.example.coach.domain.DietPlans
 import com.example.coach.ui.CoachViewModel
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
@@ -95,10 +96,12 @@ fun NutritionScreen(vm: CoachViewModel, profile: ProfileEntity) {
 
     val tdee = vm.estimateTdee(p)
     val targetCalories = vm.targetKcal(tdee, p.goal)
-    val proteinTarget = (p.weightKg * if (p.goal == "FAT_LOSS") 2.0 else 1.8).roundToInt()
-    val fatTarget = (targetCalories * 0.25 / 9.0).roundToInt()
-    val carbTarget = ((targetCalories - (proteinTarget * 4 + fatTarget * 9)) / 4.0).roundToInt()
-
+    val dietPlan = DietPlans.byCode(p.selectedDiet)
+    val dietMacros = DietPlans.calculateMacros(dietPlan, p.weightKg, targetCalories)
+    val proteinTarget = dietMacros.proteinG
+    val fatTarget = dietMacros.fatG
+    val carbTarget = dietMacros.carbG
+    
     val totalCal = foodEntries.sumOf { it.calories }
     val totalProt = foodEntries.sumOf { it.proteins }
     val totalFat = foodEntries.sumOf { it.fats }
@@ -124,7 +127,37 @@ fun NutritionScreen(vm: CoachViewModel, profile: ProfileEntity) {
     ) {
         Text("Дневник питания", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text(dateFmt.format(Date(dayStart)), style = MaterialTheme.typography.bodySmall)
-
+        
+        // --- Плашка диеты ---
+        Card(
+            Modifier.fillMaxWidth(),
+            colors = androidx.compose.material3.CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.secondaryContainer
+            )
+        ) {
+            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    "${dietPlan.icon} ${dietPlan.name}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium
+                )
+                if (dietPlan.hasFastingWindow) {
+                    val nowHour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+                    val inWindow = if (p.fastingStartHour <= p.fastingEndHour) {
+                        nowHour in p.fastingStartHour..p.fastingEndHour
+                    } else {
+                        nowHour >= p.fastingStartHour || nowHour <= p.fastingEndHour
+                    }
+                    Text(
+                        "Окно питания: ${p.fastingStartHour}:00 – ${p.fastingEndHour}:00 · " +
+                            if (inWindow) "сейчас можно есть" else "сейчас голодание",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (inWindow) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+        }
         // --- ВОДА ---
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
