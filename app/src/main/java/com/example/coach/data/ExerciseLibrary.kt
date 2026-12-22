@@ -95,7 +95,7 @@ object ExerciseLibrary {
                     val nameRuFromJson = ex.optString("name_ru", "").takeIf { it.isNotBlank() }
 result[name] = ExerciseInfo(
     name = name,
-    nameRu = nameRuFromJson ?: com.example.coach.data.ExerciseTranslator.russianName(name),
+    nameRu = nameRuFromJson,
                         primaryMuscles = primaryMuscles,
                         secondaryMuscles = secondaryMuscles,
                         equipment = equipment,
