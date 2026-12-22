@@ -502,9 +502,11 @@ fun LogDialog(
     onDismiss: () -> Unit,
     onConfirm: (List<SetLogEntity>, Boolean) -> Unit
 ) {
-    class ApproachState(
+        class ApproachState(
         val weight: MutableState<String>,
         val reps: MutableState<String>,
+        val repsLeft: MutableState<String>,
+        val repsRight: MutableState<String>,
         val done: MutableState<Boolean>
     )
     class ExerciseState(
@@ -527,6 +529,8 @@ fun LogDialog(
                     ApproachState(
                         weight = mutableStateOf(initW),
                         reps = mutableStateOf(initR),
+                        repsLeft = mutableStateOf(initR),
+                        repsRight = mutableStateOf(initR),
                         done = mutableStateOf(true)
                     )
                 },
@@ -587,12 +591,22 @@ fun LogDialog(
                                         }
                                         Text("×", style = MaterialTheme.typography.bodySmall)
                                     }
-                                    SmallField(
-                                        if (state.isTime) "сек" else "повт",
-                                        a.reps.value,
-                                        Modifier.weight(1f)
-                                    ) {
-                                        a.reps.value = it.filter { c -> c.isDigit() }
+                                    val unilateral = state.ex.isUnilateral && !state.isTime
+                                    if (unilateral) {
+                                        SmallField("Л", a.repsLeft.value, Modifier.weight(1f)) {
+                                            a.repsLeft.value = it.filter { c -> c.isDigit() }
+                                        }
+                                        SmallField("П", a.repsRight.value, Modifier.weight(1f)) {
+                                            a.repsRight.value = it.filter { c -> c.isDigit() }
+                                        }
+                                    } else {
+                                        SmallField(
+                                            if (state.isTime) "сек" else "повт",
+                                            a.reps.value,
+                                            Modifier.weight(1f)
+                                        ) {
+                                            a.reps.value = it.filter { c -> c.isDigit() }
+                                        }
                                     }
                                 }
                             }
@@ -618,17 +632,23 @@ fun LogDialog(
                 states.forEach { state ->
                     if (!state.done.value) return@forEach
                     val rpe = state.rpe.value.toInt()
+                                        val unilateral = state.ex.isUnilateral && !state.isTime
                     state.approaches.forEach { a ->
                         if (a.done.value) {
                             val w = a.weight.value.toDoubleOrNull() ?: 0.0
+                            val rL = a.repsLeft.value.toIntOrNull() ?: 0
+                            val rR = a.repsRight.value.toIntOrNull() ?: 0
                             val r = a.reps.value.toIntOrNull() ?: 0
+                            val finalReps = if (unilateral) ((rL + rR) / 2) else r
                             setLogs += SetLogEntity(
                                 entryId = 0,
                                 exerciseName = state.ex.name,
                                 sets = 1,
-                                reps = r,
+                                reps = finalReps,
                                 weightKg = w,
-                                rpe = rpe
+                                rpe = rpe,
+                                repsLeft = if (unilateral) rL else null,
+                                repsRight = if (unilateral) rR else null
                             )
                         }
                     }
