@@ -26,6 +26,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import android.content.Intent
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.core.content.FileProvider
+import com.example.coach.util.ReportGenerator
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.example.coach.data.ExerciseLibrary
 import com.example.coach.domain.CoachAdvisor
 import com.example.coach.domain.OneRepMax
@@ -46,6 +55,7 @@ fun ProfileScreen(vm: CoachViewModel) {
     val checkIns by vm.checkIns.collectAsStateWithLifecycle()
     val allFoodEntries by vm.allFoodEntries.collectAsStateWithLifecycle()
     val allWaterLogs by vm.allWaterLogs.collectAsStateWithLifecycle()
+    val goals by vm.goals.collectAsStateWithLifecycle()
 
     val p = profile ?: return
     val dateFmt = remember { SimpleDateFormat("dd.MM.yy", Locale.getDefault()) }
@@ -90,9 +100,57 @@ fun ProfileScreen(vm: CoachViewModel) {
     ) {
         Text("Профиль", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
 
-        Button({ showWeeklyReport = true }, Modifier.fillMaxWidth()) { Text("📊 Недельный отчёт") }
-        Button({ showEditQuestionnaire = true }, Modifier.fillMaxWidth()) { Text("📝 Редактировать анкету") }
+                Button({ showWeeklyReport = true }, Modifier.fillMaxWidth()) { Text("📊 Недельный отчёт") }
 
+        val context = LocalContext.current
+        val scope = rememberCoroutineScope()
+        Button(
+            onClick = {
+                scope.launch {
+                    try {
+                        val generator = ReportGenerator(context)
+                        val file = withContext(Dispatchers.IO) {
+                            generator.generate(
+                                profile = p,
+                                logs = logs,
+                                setLogs = setLogs,
+                                weights = weights,
+                                measurements = measurements,
+                                foodEntries = allFoodEntries,
+                                checkIns = checkIns,
+                                goals = goals
+                            )
+                        }
+
+                        val uri = FileProvider.getUriForFile(
+                            context,
+                            "${context.packageName}.fileprovider",
+                            file
+                        )
+
+                        val intent = Intent(Intent.ACTION_SEND).apply {
+                            type = "application/pdf"
+                            putExtra(Intent.EXTRA_STREAM, uri)
+                            putExtra(Intent.EXTRA_SUBJECT, "Отчёт о прогрессе")
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+
+                        context.startActivity(
+                            Intent.createChooser(intent, "Поделиться отчётом")
+                        )
+                    } catch (e: Exception) {
+                        Toast.makeText(
+                            context,
+                            "Ошибка: ${e.message}",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("📄 Скачать PDF-отчёт") }
+
+        Button({ showEditQuestionnaire = true }, Modifier.fillMaxWidth()) { Text("📝 Редактировать анкету") }
         // --- Рекомендации коуча ---
         if (advice.isNotEmpty()) {
             Card(Modifier.fillMaxWidth()) {
