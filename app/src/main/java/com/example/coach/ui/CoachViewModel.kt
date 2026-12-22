@@ -638,7 +638,7 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
         return BackupManager.importData(db, data)
     }
 
-        // ============================ HEALTH CONNECT ============================
+            // ============================ HEALTH CONNECT ============================
 
     fun isHealthConnectAvailable(): Boolean = healthRepo.isAvailable()
     fun healthConnectPermissions(): Set<String> = healthRepo.getRequiredPermissions()
@@ -665,13 +665,13 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
 
     suspend fun readStepsFromHealthConnect(): Int = healthRepo.readTodaySteps()
     suspend fun readSleepFromHealthConnect(): Double? = healthRepo.readLastNightSleepHours()
+    suspend fun readStepsFromHealthConnect(): Int = healthRepo.readTodaySteps()
+    suspend fun readSleepFromHealthConnect(): Double? = healthRepo.readLastNightSleepHours()
     suspend fun writeWeightToHealthConnect() {
         val p = db.profile().get() ?: return
         healthRepo.writeWeight(p.weightKg)
     }
 
-     fun readStepsFromHealthConnect(): Int = healthRepo.readTodaySteps()
-     fun readSleepFromHealthConnect(): Double? = healthRepo.readLastNightSleepHours()
 
     // ============================ ШАБЛОНЫ ПИТАНИЯ ============================
 
