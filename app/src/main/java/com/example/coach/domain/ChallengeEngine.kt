@@ -25,7 +25,7 @@ object ChallengeEngine {
         foodEntries: List<FoodEntryEntity>,
         weightLogs: List<WeightLogEntity>
     ): List<Challenge> {
-        val weekStart = startOfWeek()
+        val weekStart = WeekUtils.startOfWeek(profile)
 
         val workoutsThisWeek = logs.count { it.completed && it.date >= weekStart }
 
@@ -77,15 +77,6 @@ object ChallengeEngine {
                 icon = "⚖️"
             )
         )
-    }
-
-    private fun startOfWeek(): Long {
-        val cal = Calendar.getInstance().apply {
-            set(Calendar.DAY_OF_WEEK, Calendar.MONDAY)
-            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-        }
-        return cal.timeInMillis
     }
 
     private fun dayStartOf(timestamp: Long): Long {
