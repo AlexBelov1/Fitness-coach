@@ -199,3 +199,15 @@ data class FoodTemplateEntity(
     val mealType: String,
     val itemsJson: String
 )
+@Entity(tableName = "goal")
+data class GoalEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val type: String,                // STRENGTH / WEIGHT / MEASURE / HABIT
+    val title: String,               // отображаемое название
+    val exerciseName: String? = null, // для STRENGTH
+    val measureField: String? = null, // для MEASURE: waist, chest, hip, arm, thigh
+    val targetValue: Double,         // целевое значение
+    val targetDate: Long? = null,    // опциональный дедлайн
+    val createdAt: Long = System.currentTimeMillis(),
+    val isArchived: Boolean = false
+)
