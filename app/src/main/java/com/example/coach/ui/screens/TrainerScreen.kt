@@ -340,10 +340,11 @@ fun TrainerScreen(vm: CoachViewModel, profile: ProfileEntity) {
         }
     }
 
-    if (showLog) {
+        if (showLog) {
         LogDialog(
             dayName = today.name,
             exercises = exercises,
+            useRir = profile.useRir,
             onDismiss = { showLog = false }
         ) { sets, completed, note ->
             vm.logWorkout(today.name, completed, exercises, sets, note)
@@ -499,6 +500,7 @@ fun SwapDialog(
 fun LogDialog(
     dayName: String,
     exercises: List<ExerciseEntity>,
+    useRir: Boolean = false,
     onDismiss: () -> Unit,
     onConfirm: (List<SetLogEntity>, Boolean, String) -> Unit
 ) {
@@ -534,7 +536,7 @@ fun LogDialog(
                         done = mutableStateOf(true)
                     )
                 },
-                rpe = mutableStateOf(7f),
+                rpe = mutableStateOf(if (useRir) 2f else 7f),
                 done = mutableStateOf(true)
             )
         }
@@ -611,13 +613,30 @@ fun LogDialog(
                                     }
                                 }
                             }
-                            Text("RPE: ${state.rpe.value.toInt()}", style = MaterialTheme.typography.bodySmall)
-                            Slider(
-                                value = state.rpe.value,
-                                onValueChange = { state.rpe.value = it },
-                                valueRange = 1f..10f,
-                                steps = 8
-                            )
+                                                        if (useRir) {
+                                val rir = (10 - state.rpe.value).coerceIn(0f, 5f)
+                                Text(
+                                    "RIR: ${rir.toInt()} (${rirHint(rir.toInt())})",
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                                Slider(
+                                    value = rir,
+                                    onValueChange = { state.rpe.value = 10f - it.coerceIn(0f, 5f) },
+                                    valueRange = 0f..5f,
+                                    steps = 4
+                                )
+                            } else {
+                                Text(
+                                    "RPE: ${state.rpe.value.toInt()}",
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                                Slider(
+                                    value = state.rpe.value,
+                                    onValueChange = { state.rpe.value = it },
+                                    valueRange = 1f..10f,
+                                    steps = 8
+                                )
+                            }
                         }
                     }
                 }
@@ -677,7 +696,16 @@ fun SmallField(
     value: String,
     modifier: Modifier,
     onChange: (String) -> Unit
-) {
+) 
+private fun rirHint(rir: Int): String = when (rir) {
+    0 -> "до отказа"
+    1 -> "ещё 1 повтор"
+    2 -> "ещё 2 повтора"
+    3 -> "ещё 3 повтора"
+    4 -> "ещё 4 повтора"
+    5 -> "много в запасе"
+    else -> ""
+} {
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
