@@ -116,6 +116,7 @@ fun MoreScreen(
     var smartMissed by remember { mutableStateOf(profile.smartMissedEnabled) }
     var smartStagnation by remember { mutableStateOf(profile.smartStagnationEnabled) }
     var smartGoal by remember { mutableStateOf(profile.smartGoalEnabled) }
+    var useRir by remember { mutableStateOf(profile.useRir) }
     var showImportConfirm by remember { mutableStateOf<String?>(null) }
 
     // --- Экспорт ---
@@ -179,7 +180,8 @@ fun MoreScreen(
         smartStreakEnabled = smartStreak,
         smartMissedEnabled = smartMissed,
         smartStagnationEnabled = smartStagnation,
-        smartGoalEnabled = smartGoal
+        smartGoalEnabled = smartGoal,
+        useRir = useRir
     )
 
     Column(
@@ -393,7 +395,20 @@ fun MoreScreen(
         ) { Text("Применить и перегенерировать") }
 
         Spacer(Modifier.height(20.dp))
+        Text("Шкала усилия", style = MaterialTheme.typography.headlineSmall)
+        Text(
+            "Выбери, что удобнее: RPE (1–10, общая тяжесть) или RIR " +
+                "(0–5, сколько повторов осталось в запасе).",
+            style = MaterialTheme.typography.bodySmall
+        )
+        EquipmentToggle("Использовать RIR вместо RPE", useRir, null) { useRir = it }
 
+        Button(
+            onClick = { vm.saveProfile(buildUpdated()) },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Сохранить шкалу усилия") }
+
+        Spacer(Modifier.height(20.dp))
         // ============ НАПОМИНАНИЯ ============
         Text("Умные напоминания", style = MaterialTheme.typography.headlineSmall)
         Text(
