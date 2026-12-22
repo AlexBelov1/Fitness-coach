@@ -255,7 +255,7 @@ fun CalendarScreen(vm: CoachViewModel) {
                     fontWeight = FontWeight.Bold
                 )
 
-                if (log != null) {
+                                if (log != null) {
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp)) {
                             Text("🏋️ ${log.dayName}", fontWeight = FontWeight.Medium)
@@ -275,6 +275,14 @@ fun CalendarScreen(vm: CoachViewModel) {
                                 }",
                                 style = MaterialTheme.typography.bodySmall
                             )
+                            if (log.note.isNotBlank()) {
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    "📝 ${log.note}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                 } else {
