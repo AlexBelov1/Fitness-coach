@@ -28,7 +28,7 @@ object LifeScoreEngine {
         checkIns: List<CheckInEntity>,
         weightLogs: List<WeightLogEntity>
     ): LifeScore {
-        val weekStart = startOfWeek()
+        val weekStart = WeekUtils.startOfWeek(profile.weekStartsMonday)
         val weekEnd = weekStart + 7L * 24 * 3600 * 1000
 
         // --- Питание ---
