@@ -23,6 +23,9 @@ import com.example.coach.data.db.SetLogEntity
 import com.example.coach.data.db.WaterLogEntity
 import com.example.coach.data.db.WeightLogEntity
 import com.example.coach.data.db.WorkoutDayEntity
+import com.example.coach.data.db.GoalEntity
+import com.example.coach.domain.GoalEngine
+import com.example.coach.domain.GoalProgress
 import com.example.coach.domain.AchievementEngine
 import com.example.coach.domain.Challenge
 import com.example.coach.domain.ChallengeEngine
@@ -75,6 +78,8 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
     val allWaterLogs = db.waterDao().flowAll()
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val foodTemplates = db.foodTemplateDao().flowAll()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val goals = db.goalDao().flowActive()
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val currentDays = program.flatMapLatest { p ->
@@ -846,6 +851,49 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
                 )
             )
         }
+    }
+        // ============================ ЦЕЛИ ============================
+
+    fun addGoal(
+        type: String,
+        title: String,
+        exerciseName: String?,
+        measureField: String?,
+        targetValue: Double,
+        targetDate: Long?
+    ) {
+        viewModelScope.launch {
+            db.goalDao().insert(
+                GoalEntity(
+                    type = type,
+                    title = title,
+                    exerciseName = exerciseName,
+                    measureField = measureField,
+                    targetValue = targetValue,
+                    targetDate = targetDate
+                )
+            )
+        }
+    }
+
+    fun archiveGoal(id: Long) {
+        viewModelScope.launch { db.goalDao().setArchived(id, true) }
+    }
+
+    fun deleteGoal(id: Long) {
+        viewModelScope.launch { db.goalDao().delete(id) }
+    }
+
+    fun calculateGoalProgress(goal: GoalEntity): GoalProgress? {
+        val p = profile.value ?: return null
+        return GoalEngine.calculate(
+            goal = goal,
+            profile = p,
+            setLogs = setLogs.value,
+            weightLogs = weights.value,
+            measurements = measurements.value,
+            logs = logs.value
+        )
     }
 }
 
