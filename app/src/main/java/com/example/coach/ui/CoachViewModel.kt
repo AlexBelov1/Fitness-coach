@@ -31,6 +31,9 @@ import com.example.coach.domain.LifeScoreEngine
 import com.example.coach.domain.Periodization
 import com.example.coach.domain.Phase
 import com.example.coach.domain.TdeeEngine
+import com.example.coach.domain.DietMacros
+import com.example.coach.domain.DietPlan
+import com.example.coach.domain.DietPlans
 import com.example.coach.widget.CoachWidget
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -790,6 +793,39 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val trimmed = name.trim()
             if (trimmed.isNotEmpty()) db.day().updateDayName(dayId, trimmed)
+        }
+    }
+        // ============================ ПЛАНЫ ПИТАНИЯ ============================
+
+    fun getActiveDietPlan(): DietPlan {
+        val p = profile.value ?: return DietPlans.byCode("BALANCED")
+        return DietPlans.byCode(p.selectedDiet)
+    }
+
+    fun getDietMacros(): DietMacros? {
+        val p = profile.value ?: return null
+        val tdee = estimateTdee(p)
+        val targetCal = targetKcal(tdee, p.goal)
+        val plan = DietPlans.byCode(p.selectedDiet)
+        return DietPlans.calculateMacros(plan, p.weightKg, targetCal)
+    }
+
+    fun selectDiet(code: String) {
+        viewModelScope.launch {
+            val current = db.profile().get() ?: return@launch
+            db.profile().save(current.copy(selectedDiet = code))
+        }
+    }
+
+    fun updateFastingWindow(startHour: Int, endHour: Int) {
+        viewModelScope.launch {
+            val current = db.profile().get() ?: return@launch
+            db.profile().save(
+                current.copy(
+                    fastingStartHour = startHour.coerceIn(0, 23),
+                    fastingEndHour = endHour.coerceIn(0, 23)
+                )
+            )
         }
     }
 }
