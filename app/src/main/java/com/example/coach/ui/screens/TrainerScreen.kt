@@ -131,7 +131,7 @@ fun TrainerScreen(vm: CoachViewModel, profile: ProfileEntity) {
         return
     }
 
-        // Ротация: считаем все записи (включая пропущенные), чтобы skip сдвигал ротацию
+    // Ротация: считаем ВСЕ записи (включая пропущенные), чтобы skip сдвигал ротацию
     val idx = logs.size % days.size
     val today = days[idx]
     val exercises by vm.exercisesFor(today.id)
@@ -168,7 +168,11 @@ fun TrainerScreen(vm: CoachViewModel, profile: ProfileEntity) {
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text("👟 Шаги за сегодня", fontWeight = FontWeight.Medium)
-                        Text("$steps", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Text(
+                            "$steps",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold
+                        )
                     }
                 }
             }
@@ -257,7 +261,9 @@ fun TrainerScreen(vm: CoachViewModel, profile: ProfileEntity) {
                         WarmupGenerator.warmupFor(exercises.firstOrNull()?.name ?: "")
                             .forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
                         Text("Заминка", fontWeight = FontWeight.Medium)
-                        WarmupGenerator.cooldown.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
+                        WarmupGenerator.cooldown.forEach {
+                            Text("• $it", style = MaterialTheme.typography.bodySmall)
+                        }
                     }
                 }
             }
@@ -275,7 +281,7 @@ fun TrainerScreen(vm: CoachViewModel, profile: ProfileEntity) {
                 )
             }
 
-                        Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(8.dp))
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -283,15 +289,11 @@ fun TrainerScreen(vm: CoachViewModel, profile: ProfileEntity) {
                 Button(
                     onClick = { showLog = true },
                     modifier = Modifier.weight(1f)
-                ) {
-                    Text("Отметить")
-                }
+                ) { Text("Отметить") }
                 OutlinedButton(
                     onClick = { vm.skipWorkout(today.name) },
                     modifier = Modifier.weight(1f)
-                ) {
-                    Text("Пропустить")
-                }
+                ) { Text("Пропустить") }
             }
 
             Spacer(Modifier.height(24.dp))
@@ -333,14 +335,18 @@ fun TrainerScreen(vm: CoachViewModel, profile: ProfileEntity) {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("⏰ Время подхода!", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(
+                        "⏰ Время подхода!",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
                     TextButton(onClick = { remaining = 0; total = 0 }) { Text("Ок") }
                 }
             }
         }
     }
 
-        if (showLog) {
+    if (showLog) {
         LogDialog(
             dayName = today.name,
             exercises = exercises,
@@ -351,7 +357,7 @@ fun TrainerScreen(vm: CoachViewModel, profile: ProfileEntity) {
             showLog = false
         }
     }
-        
+
     val swap = swapTarget
     if (swap != null) {
         SwapDialog(
@@ -394,7 +400,10 @@ fun ExerciseCard(
                 ExerciseImage(exerciseName = ex.name, size = 64)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(ex.name, fontWeight = FontWeight.Medium)
+                    Text(
+                        info?.nameRu ?: ex.name,
+                        fontWeight = FontWeight.Medium
+                    )
                     Text(
                         "${ex.sets} × ${ex.repsLow}-${ex.repsHigh} · отдых ${ex.restSec}с",
                         style = MaterialTheme.typography.bodySmall
@@ -461,7 +470,11 @@ fun SwapDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Заменить: ${exercise.name}") },
+        title = {
+            Text(
+                "Заменить: ${ExerciseLibrary.info(exercise.name)?.nameRu ?: exercise.name}"
+            )
+        },
         text = {
             Column(
                 Modifier.verticalScroll(rememberScrollState()),
@@ -487,7 +500,9 @@ fun SwapDialog(
                         OutlinedButton(
                             onClick = { onSwap(alt) },
                             modifier = Modifier.fillMaxWidth()
-                        ) { Text(alt) }
+                        ) {
+                            Text(ExerciseLibrary.info(alt)?.nameRu ?: alt)
+                        }
                     }
                 }
             }
@@ -504,7 +519,7 @@ fun LogDialog(
     onDismiss: () -> Unit,
     onConfirm: (List<SetLogEntity>, Boolean, String) -> Unit
 ) {
-        class ApproachState(
+    class ApproachState(
         val weight: MutableState<String>,
         val reps: MutableState<String>,
         val repsLeft: MutableState<String>,
@@ -564,7 +579,7 @@ fun LogDialog(
                                     onCheckedChange = { state.done.value = it }
                                 )
                                 Text(
-                                    state.ex.name,
+                                    ExerciseLibrary.info(state.ex.name)?.nameRu ?: state.ex.name,
                                     fontWeight = FontWeight.Medium,
                                     modifier = Modifier.weight(1f)
                                 )
@@ -613,7 +628,7 @@ fun LogDialog(
                                     }
                                 }
                             }
-                                                        if (useRir) {
+                            if (useRir) {
                                 val rir = (10 - state.rpe.value).coerceIn(0f, 5f)
                                 Text(
                                     "RIR: ${rir.toInt()} (${rirHint(rir.toInt())})",
@@ -643,7 +658,7 @@ fun LogDialog(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(completedAll, { completedAll = it })
                     Text("Выполнено полностью")
-                Spacer(Modifier.height(8.dp))
+                }
                 OutlinedTextField(
                     value = noteText,
                     onValueChange = { noteText = it },
@@ -653,7 +668,6 @@ fun LogDialog(
                     minLines = 2,
                     maxLines = 4
                 )
-                }
             }
         },
         confirmButton = {
@@ -662,7 +676,7 @@ fun LogDialog(
                 states.forEach { state ->
                     if (!state.done.value) return@forEach
                     val rpe = state.rpe.value.toInt()
-                                        val unilateral = state.ex.isUnilateral && !state.isTime
+                    val unilateral = state.ex.isUnilateral && !state.isTime
                     state.approaches.forEach { a ->
                         if (a.done.value) {
                             val w = a.weight.value.toDoubleOrNull() ?: 0.0
@@ -686,7 +700,9 @@ fun LogDialog(
                 onConfirm(setLogs, completedAll, noteText)
             }) { Text("Сохранить") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } }
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Отмена") }
+        }
     )
 }
 
@@ -696,16 +712,7 @@ fun SmallField(
     value: String,
     modifier: Modifier,
     onChange: (String) -> Unit
-) 
-private fun rirHint(rir: Int): String = when (rir) {
-    0 -> "до отказа"
-    1 -> "ещё 1 повтор"
-    2 -> "ещё 2 повтора"
-    3 -> "ещё 3 повтора"
-    4 -> "ещё 4 повтора"
-    5 -> "много в запасе"
-    else -> ""
-} {
+) {
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
@@ -714,4 +721,14 @@ private fun rirHint(rir: Int): String = when (rir) {
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         modifier = modifier
     )
+}
+
+private fun rirHint(rir: Int): String = when (rir) {
+    0 -> "до отказа"
+    1 -> "ещё 1 повтор"
+    2 -> "ещё 2 повтора"
+    3 -> "ещё 3 повтора"
+    4 -> "ещё 4 повтора"
+    5 -> "много в запасе"
+    else -> ""
 }
