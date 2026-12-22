@@ -133,7 +133,7 @@ object GoalEngine {
         val sets = setLogs.filter { it.exerciseName == exerciseName }
         if (sets.isEmpty()) return 0.0
         val byEntry = sets.groupBy { it.entryId }
-        val bests = byEntry.values.takeLast(5).mapNotNull { group ->
+        val bests = byEntry.values.toList().takeLast(5).mapNotNull { group ->
             group.maxByOrNull { OneRepMax.epley(it.weightKg, it.reps) }
         }
         if (bests.isEmpty()) return 0.0
@@ -283,13 +283,13 @@ object GoalEngine {
                 }
                 if (!isRealistic && requiredPerWeek != null) {
                     plan += "⚠️ Слишком быстрый темп — это опасно для здоровья. Расширь срок."
-                } else if (direction == "похудение") {
-                    val kcalPerDay = (requiredPerWeek * 7700 / 7).toInt()
+                                } else if (direction == "похудение") {
+                    val kcalPerDay = ((requiredPerWeek ?: 0.5) * 7700 / 7).toInt()
                     plan += "Дефицит ~$kcalPerDay ккал/сутки"
                     plan += "Белок 2.0 г/кг — ${(current * 2).toInt()} г/день"
                     plan += "Кардио 2–3 раза в неделю по 20–30 минут"
                 } else {
-                    val kcalPerDay = (requiredPerWeek * 7700 / 7).toInt()
+                    val kcalPerDay = ((requiredPerWeek ?: 0.25) * 7700 / 7).toInt()
                     plan += "Профицит ~$kcalPerDay ккал/сутки"
                     plan += "Белок 1.8 г/кг — ${(current * 1.8).toInt()} г/день"
                     plan += "4–5 приёмов пищи, не пропускай завтрак"
