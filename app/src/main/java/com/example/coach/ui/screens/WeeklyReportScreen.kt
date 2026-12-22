@@ -300,7 +300,19 @@ fun WeeklyReportScreen(vm: CoachViewModel, onBack: () -> Unit) {
                 }
             }
         }
-
+        // --- Заметки к тренировкам ---
+        val notesThisWeek = logsThisWeek.filter { it.note.isNotBlank() }
+        if (notesThisWeek.isNotEmpty()) {
+            Text("📝 Заметки за неделю", style = MaterialTheme.typography.titleMedium)
+            notesThisWeek.forEach { log ->
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(log.dayName, fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodySmall)
+                        Text(log.note, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        }
         // --- Achievements ---
         if (achievementsThisWeek.isNotEmpty()) {
             Text("🎖 Достижения", style = MaterialTheme.typography.titleMedium)
