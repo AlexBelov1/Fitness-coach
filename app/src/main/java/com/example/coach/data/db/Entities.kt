@@ -59,7 +59,7 @@ data class ProfileEntity(
     val smartMissedEnabled: Boolean = true,
     val smartStagnationEnabled: Boolean = true,
     val smartGoalEnabled: Boolean = true,
-    val useRir: Boolean = false   // ← НОВОЕ: использовать RIR вместо RPE
+    val useRir: Boolean = false,   // ← НОВОЕ: использовать RIR вместо RPE
     val selectedDiet: String = "BALANCED",
     val fastingStartHour: Int = 12,
     val fastingEndHour: Int = 20
