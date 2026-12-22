@@ -345,12 +345,12 @@ fun TrainerScreen(vm: CoachViewModel, profile: ProfileEntity) {
             dayName = today.name,
             exercises = exercises,
             onDismiss = { showLog = false }
-        ) { sets, completed ->
-            vm.logWorkout(today.name, completed, exercises, sets)
+        ) { sets, completed, note ->
+            vm.logWorkout(today.name, completed, exercises, sets, note)
             showLog = false
         }
     }
-
+        
     val swap = swapTarget
     if (swap != null) {
         SwapDialog(
@@ -500,7 +500,7 @@ fun LogDialog(
     dayName: String,
     exercises: List<ExerciseEntity>,
     onDismiss: () -> Unit,
-    onConfirm: (List<SetLogEntity>, Boolean) -> Unit
+    onConfirm: (List<SetLogEntity>, Boolean, String) -> Unit
 ) {
         class ApproachState(
         val weight: MutableState<String>,
@@ -540,6 +540,7 @@ fun LogDialog(
         }
     }
     var completedAll by remember { mutableStateOf(true) }
+    var noteText by remember { mutableStateOf("") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -623,6 +624,16 @@ fun LogDialog(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(completedAll, { completedAll = it })
                     Text("Выполнено полностью")
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = noteText,
+                    onValueChange = { noteText = it },
+                    label = { Text("Заметка (необязательно)") },
+                    placeholder = { Text("как прошло? что болело? что легко?") },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 2,
+                    maxLines = 4
+                )
                 }
             }
         },
@@ -653,7 +664,7 @@ fun LogDialog(
                         }
                     }
                 }
-                onConfirm(setLogs, completedAll)
+                onConfirm(setLogs, completedAll, noteText)
             }) { Text("Сохранить") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } }
