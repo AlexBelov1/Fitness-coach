@@ -50,12 +50,8 @@ fun WeeklyReportScreen(vm: CoachViewModel, onBack: () -> Unit) {
     val p = profile ?: return
     val dateFmt = remember { SimpleDateFormat("dd.MM", Locale("ru")) }
 
-    val weekStart = remember {
-        Calendar.getInstance().apply {
-            set(Calendar.DAY_OF_WEEK, Calendar.MONDAY)
-            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-        }.timeInMillis
+    val weekStart = remember(p.weekStartsMonday) {
+        com.example.coach.domain.WeekUtils.startOfWeek(p.weekStartsMonday)
     }
     val weekEnd = weekStart + 7 * 24 * 3600 * 1000L
 
