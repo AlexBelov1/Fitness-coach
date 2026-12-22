@@ -180,14 +180,15 @@ object SmartReminderEngine {
             val recentLogIds = allLogs.filter { it.date >= threeWeeksAgo }.map { it.id }.toSet()
 
             var stagnationReminder: Reminder? = null
-            allSets.filter { it.entryId in recentLogIds }
+                        allSets.filter { it.entryId in recentLogIds }
                 .groupBy { it.exerciseName }
                 .forEach { (name, sets) ->
                     if (stagnationReminder != null) return@forEach
-                    val exerciseLogs = sets.groupBy { it.entryId }
-                        .entries
-                        .sortedBy { it.key }
-                        .toList()
+                    val exerciseLogs: List<Pair<Long, List<com.example.coach.data.db.SetLogEntity>>> =
+                        sets.groupBy { it.entryId }
+                            .entries
+                            .sortedBy { it.key }
+                            .map { it.key to it.value }
                     if (exerciseLogs.size >= 4) {
                         val lastFourWeights = exerciseLogs.takeLast(4).mapNotNull { (_, group) ->
                             group.maxByOrNull { it.weightKg }?.weightKg
