@@ -185,7 +185,62 @@ fun WeeklyReportScreen(vm: CoachViewModel, onBack: () -> Unit) {
                 }
             }
         }
+        // --- Сравнение с прошлой неделей ---
+        val prevWeekStart = weekStart - 7L * 24 * 3600 * 1000
+        val prevWeekEnd = weekStart
+        val prevLogs = logs.filter { it.date in prevWeekStart until prevWeekEnd && it.completed }
+        val prevLogIds = prevLogs.map { it.id }.toSet()
+        val prevSets = setLogs.filter { it.entryId in prevLogIds }
 
+        val prevVolume = prevLogs.sumOf { it.volume }
+        val prevAvgRpe = prevLogs.map { it.rpe }.takeIf { it.isNotEmpty() }?.average()
+        val prevWorkouts = prevLogs.size
+        val prevWeights = weights.filter { it.date in prevWeekStart until prevWeekEnd }
+            .sortedBy { it.date }
+        val prevWeightChange = if (prevWeights.size >= 2) {
+            prevWeights.last().weightKg - prevWeights.first().weightKg
+        } else null
+
+        if (prevLogs.isNotEmpty() || logsThisWeek.isNotEmpty()) {
+            Text("📊 Эта неделя vs прошлая", style = MaterialTheme.typography.titleMedium)
+            Card(Modifier.fillMaxWidth()) {
+                Column(
+                    Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    ComparisonRow(
+                        "Тренировок",
+                        prevWorkouts.toString(),
+                        logsThisWeek.size.toString(),
+                        logsThisWeek.size - prevWorkouts
+                    )
+                    ComparisonRow(
+                        "Объём",
+                        prevVolume.toInt().toString(),
+                        totalVolume.toInt().toString(),
+                        (totalVolume - prevVolume).toInt()
+                    )
+                    if (prevAvgRpe != null && avgRpe != null) {
+                        ComparisonRow(
+                            "Средний RPE",
+                            "%.1f".format(prevAvgRpe),
+                            "%.1f".format(avgRpe),
+                            delta = (avgRpe - prevAvgRpe) * 10,
+                            isDecimal = true
+                        )
+                    }
+                    if (prevWeightChange != null && weightChange != null) {
+                        ComparisonRow(
+                            "Вес",
+                            "%+.1f".format(prevWeightChange),
+                            "%+.1f".format(weightChange),
+                            delta = 0,
+                            skipDelta = true
+                        )
+                    }
+                }
+            }
+        }
         // --- Workouts ---
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -309,5 +364,49 @@ private fun ScoreComponent(label: String, score: Int) {
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold
         )
+    }
+}
+@Composable
+private fun ComparisonRow(
+    label: String,
+    prevValue: String,
+    currentValue: String,
+    delta: Int,
+    isDecimal: Boolean = false,
+    skipDelta: Boolean = false
+) {
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, style = MaterialTheme.typography.bodySmall)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                prevValue,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text("→", style = MaterialTheme.typography.bodySmall)
+            Text(
+                currentValue,
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.Bold
+            )
+            if (!skipDelta) {
+                val sign = if (delta >= 0) "+" else ""
+                val color = when {
+                    delta > 0 -> MaterialTheme.colorScheme.primary
+                    delta < 0 -> MaterialTheme.colorScheme.error
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                }
+                Text(
+                    if (isDecimal) "$sign${"%.1f".format(delta / 10.0)}"
+                    else "$sign$delta",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = color
+                )
+            }
+        }
     }
 }
