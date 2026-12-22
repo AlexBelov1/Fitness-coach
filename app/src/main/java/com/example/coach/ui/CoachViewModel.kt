@@ -162,7 +162,14 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
         exercises: List<ExerciseEntity>, setLogs: List<SetLogEntity>
     ) {
         viewModelScope.launch {
-            val vol = setLogs.sumOf { it.sets * it.reps * it.weightKg }
+                        val vol = setLogs.sumOf { sl ->
+                val effectiveReps = if (sl.repsLeft != null && sl.repsRight != null) {
+                    sl.repsLeft + sl.repsRight
+                } else {
+                    sl.reps
+                }
+                sl.sets * effectiveReps * sl.weightKg
+            }
             val avgRpe = setLogs.map { it.rpe }
                 .let { if (it.isEmpty()) 7 else it.average().toInt() }
             val prog = db.program().latest()
@@ -289,7 +296,15 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
             return kotlin.math.round(current * 0.95 * 2) / 2.0
         }
 
-        val allReachedTop = setLogs.all { it.reps >= exercise.repsHigh && !it.failed }
+                val allReachedTop = setLogs.all { sl ->
+            if (sl.repsLeft != null && sl.repsRight != null) {
+                sl.repsLeft >= exercise.repsHigh &&
+                    sl.repsRight >= exercise.repsHigh &&
+                    !sl.failed
+            } else {
+                sl.reps >= exercise.repsHigh && !sl.failed
+            }
+        }
         if (allReachedTop && setLogs.size >= exercise.sets) {
             val step = progressionStep(exercise.name, profile.level)
             return kotlin.math.round((current + step) * 2) / 2.0
