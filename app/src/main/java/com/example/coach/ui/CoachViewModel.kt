@@ -658,13 +658,6 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
         return false
     }
 
-    suspend fun writeWeightToHealthConnect() {
-        val p = db.profile().get() ?: return
-        healthRepo.writeWeight(p.weightKg)
-    }
-
-    suspend fun readStepsFromHealthConnect(): Int = healthRepo.readTodaySteps()
-    suspend fun readSleepFromHealthConnect(): Double? = healthRepo.readLastNightSleepHours()
     suspend fun readStepsFromHealthConnect(): Int = healthRepo.readTodaySteps()
     suspend fun readSleepFromHealthConnect(): Double? = healthRepo.readLastNightSleepHours()
     suspend fun writeWeightToHealthConnect() {
