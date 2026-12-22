@@ -15,6 +15,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -284,10 +285,62 @@ fun ProfileScreen(vm: CoachViewModel) {
             }
         }
 
-        // --- Карта мышц ---
+               // --- Прогресс по мышечным группам ---
         if (weekLoad.isNotEmpty()) {
-            Text("Нагрузка за неделю", style = MaterialTheme.typography.titleMedium)
+            Text("Прогресс по мышечным группам", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Суммарный объём за последние 7 дней по каждой группе.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            val totalLoad = weekLoad.values.sum()
+            val maxLoad = weekLoad.values.maxOrNull() ?: 1f
+
+            Card(Modifier.fillMaxWidth()) {
+                Column(
+                    Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    weekLoad.entries
+                        .sortedByDescending { it.value }
+                        .forEach { (group, load) ->
+                            val percent = if (totalLoad > 0) (load / totalLoad * 100).toInt() else 0
+                            val barFraction = (load / maxLoad).coerceIn(0f, 1f)
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        group.replaceFirstChar { it.uppercase() },
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
+                                    Text(
+                                        "${load.toInt()} у.е. · $percent%",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                LinearProgressIndicator(
+                                    progress = { barFraction },
+                                    modifier = Modifier.fillMaxWidth().height(6.dp)
+                                )
+                            }
+                        }
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+            Text("Карта мышц", style = MaterialTheme.typography.titleMedium)
             MuscleMap(loadByGroup = weekLoad)
+        } else {
+            Text("Прогресс по мышечным группам", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "На этой неделе ещё нет тренировок — здесь появится разбивка по группам мышц.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
 
         // --- PR ---
