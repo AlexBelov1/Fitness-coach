@@ -54,6 +54,11 @@ data class ProfileEntity(
     val smartCheckInEnabled: Boolean = true,
     val smartWorkoutEnabled: Boolean = true,
     val smartDeloadEnabled: Boolean = true,
+    val smartProteinEnabled: Boolean = true,
+    val smartStreakEnabled: Boolean = true,
+    val smartMissedEnabled: Boolean = true,
+    val smartStagnationEnabled: Boolean = true,
+    val smartGoalEnabled: Boolean = true,
     val selectedDiet: String = "BALANCED",
     val fastingStartHour: Int = 12,
     val fastingEndHour: Int = 20
