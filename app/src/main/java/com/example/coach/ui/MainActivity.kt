@@ -65,6 +65,7 @@ import com.example.coach.ui.screens.ProfileScreen
 import com.example.coach.ui.screens.ProgressScreen
 import com.example.coach.ui.screens.TrainerScreen
 import com.example.coach.util.CrashLogger
+import com.example.coach.service.SmartReminderScheduler
 import kotlinx.coroutines.launch
 import java.util.Calendar
 
@@ -76,6 +77,8 @@ class MainActivity : ComponentActivity() {
         CrashLogger.init(this)
         ExerciseLibrary.init(this)
         ReminderScheduler.createChannel(this)
+        SmartReminderScheduler.createChannel(this)
+        SmartReminderScheduler.schedule(this)
         setContent {
             val context = LocalContext.current
             var themeMode by remember { mutableStateOf(ThemePrefs.getMode(context)) }
