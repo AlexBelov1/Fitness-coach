@@ -250,7 +250,20 @@ object SmartReminderEngine {
                 Log.e("SmartReminder", "goal close check failed", e)
             }
         }
-
+        // ===== 11. ДЫХАНИЕ (опционально, вечером) =====
+        if (hour in 20..21) {
+            // Проверяем, была ли дыхательная сессия сегодня — используем факт наличия чек-ина как proxy
+            val hasCheckIn = db.checkInDao().getForDay(dayStart) != null
+            val hasWorkout = db.log().all().any { it.date >= dayStart && it.completed }
+            if (hasWorkout && !hasCheckIn) {
+                result += Reminder(
+                    type = "breathing",
+                    title = "🌬️ 5 минут дыхания",
+                    text = "Тренировка была — сделай короткую дыхательную сессию для восстановления.",
+                    priority = 3
+                )
+            }
+        }
         return result.sortedBy { it.priority }
     }
 
