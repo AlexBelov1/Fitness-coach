@@ -19,16 +19,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -45,10 +45,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.coach.data.ThemePrefs
 import com.example.coach.data.db.ProfileEntity
@@ -56,14 +52,8 @@ import com.example.coach.domain.AchievementEngine
 import com.example.coach.service.ReminderScheduler
 import com.example.coach.ui.CoachViewModel
 import com.example.coach.ui.components.EquipmentIcon
-import com.example.coach.widget.TrainerWidgetReceiver
-import com.example.coach.ui.screens.ChallengesScreen
-import com.example.coach.ui.screens.DietPlansScreen
-import com.example.coach.ui.screens.GoalsScreen
-import com.example.coach.ui.screens.BreathingScreen
 import com.example.coach.util.ShareUtils
-import com.example.coach.ui.screens.HeatmapScreen
-import com.example.coach.ui.screens.StructuralBalanceScreen
+import com.example.coach.widget.TrainerWidgetReceiver
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -110,13 +100,8 @@ fun MoreScreen(
     var back by remember { mutableStateOf(profile.injuryBack) }
     var elbow by remember { mutableStateOf(profile.injuryElbow) }
     var showWidgetHelp by remember { mutableStateOf(false) }
-    var showHealthConnect by remember { mutableStateOf(false) }
-    var showChallenges by remember { mutableStateOf(false) }
-    var showDietPlans by remember { mutableStateOf(false) }
-    var showGoals by remember { mutableStateOf(false) }
-    var showBreathing by remember { mutableStateOf(false) }
-    var showHeatmap by remember { mutableStateOf(false) }
-    var showStructuralBalance by remember { mutableStateOf(false) }
+    var showImportConfirm by remember { mutableStateOf<String?>(null) }
+
     var smartWater by remember { mutableStateOf(profile.smartWaterEnabled) }
     var smartWeighin by remember { mutableStateOf(profile.smartWeighinEnabled) }
     var smartCheckIn by remember { mutableStateOf(profile.smartCheckInEnabled) }
@@ -129,7 +114,44 @@ fun MoreScreen(
     var smartGoal by remember { mutableStateOf(profile.smartGoalEnabled) }
     var useRir by remember { mutableStateOf(profile.useRir) }
     var weekStartsMonday by remember { mutableStateOf(profile.weekStartsMonday) }
-    var showImportConfirm by remember { mutableStateOf<String?>(null) }
+
+    // --- Навигация на подэкраны (ДО Column — иначе краш) ---
+    var showBreathing by remember { mutableStateOf(false) }
+    var showStructuralBalance by remember { mutableStateOf(false) }
+    var showHeatmap by remember { mutableStateOf(false) }
+    var showGoals by remember { mutableStateOf(false) }
+    var showDietPlans by remember { mutableStateOf(false) }
+    var showChallenges by remember { mutableStateOf(false) }
+    var showHealthConnect by remember { mutableStateOf(false) }
+
+    if (showBreathing) {
+        BreathingScreen(onBack = { showBreathing = false })
+        return
+    }
+    if (showStructuralBalance) {
+        StructuralBalanceScreen(vm = vm, onBack = { showStructuralBalance = false })
+        return
+    }
+    if (showHeatmap) {
+        HeatmapScreen(vm = vm, onBack = { showHeatmap = false })
+        return
+    }
+    if (showGoals) {
+        GoalsScreen(vm = vm, onBack = { showGoals = false })
+        return
+    }
+    if (showDietPlans) {
+        DietPlansScreen(vm = vm, onBack = { showDietPlans = false })
+        return
+    }
+    if (showChallenges) {
+        ChallengesScreen(vm = vm, onBack = { showChallenges = false })
+        return
+    }
+    if (showHealthConnect) {
+        HealthConnectScreen(vm = vm, onBack = { showHealthConnect = false })
+        return
+    }
 
     // --- Экспорт ---
     val createFileLauncher = rememberLauncherForActivityResult(
@@ -183,130 +205,18 @@ fun MoreScreen(
         hasPlyoBox = plyoBox, hasWeightVest = weightVest, hasTrx = trx,
         injuryKnee = knee, injuryShoulder = shoulder,
         injuryBack = back, injuryElbow = elbow,
-        smartWaterEnabled = smartWater,
-        smartWeighinEnabled = smartWeighin,
-        smartCheckInEnabled = smartCheckIn,
-        smartWorkoutEnabled = smartWorkout,
-        smartDeloadEnabled = smartDeload,
-        smartProteinEnabled = smartProtein,
-        smartStreakEnabled = smartStreak,
-        smartMissedEnabled = smartMissed,
-        smartStagnationEnabled = smartStagnation,
-        smartGoalEnabled = smartGoal,
-        useRir = useRir,
-        weekStartsMonday = weekStartsMonday
+        smartWaterEnabled = smartWater, smartWeighinEnabled = smartWeighin,
+        smartCheckInEnabled = smartCheckIn, smartWorkoutEnabled = smartWorkout,
+        smartDeloadEnabled = smartDeload, smartProteinEnabled = smartProtein,
+        smartStreakEnabled = smartStreak, smartMissedEnabled = smartMissed,
+        smartStagnationEnabled = smartStagnation, smartGoalEnabled = smartGoal,
+        useRir = useRir, weekStartsMonday = weekStartsMonday
     )
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        if (showStructuralBalance) {
-            StructuralBalanceScreen(vm = vm, onBack = { showStructuralBalance = false })
-            return
-        }
-        if (showHeatmap) {
-            HeatmapScreen(vm = vm, onBack = { showHeatmap = false })
-            return
-        }
-        if (showBreathing) {
-            BreathingScreen(onBack = { showBreathing = false })
-            return
-        }
-        if (showGoals) {
-            GoalsScreen(vm = vm, onBack = { showGoals = false })
-            return
-        }
-        if (showDietPlans) {
-            DietPlansScreen(vm = vm, onBack = { showDietPlans = false })
-            return
-        }
-        if (showChallenges) {
-            ChallengesScreen(vm = vm, onBack = { showChallenges = false })
-            return
-        }
-        if (showHealthConnect) {
-            HealthConnectScreen(vm = vm, onBack = { showHealthConnect = false })
-            return
-        }
-                Text("Структурный баланс", style = MaterialTheme.typography.headlineSmall)
-        Text(
-            "Соотношение мышц-антагонистов: H:Q, жимы/тяги, бицепс/трицепс. " +
-                "Помогает выявить дисбалансы и предотвратить травмы.",
-            style = MaterialTheme.typography.bodySmall
-        )
-        Button(
-            onClick = { showStructuralBalance = true },
-            modifier = Modifier.fillMaxWidth()
-        ) { Text("⚖️ Анализ структурного баланса") }
-
-        Spacer(Modifier.height(20.dp))
-                Text("Активность", style = MaterialTheme.typography.headlineSmall)
-        Text(
-            "Тепловая карта за год — как в GitHub. Видно, где были тренировки, а где «дыры».",
-            style = MaterialTheme.typography.bodySmall
-        )
-        Button(
-            onClick = { showHeatmap = true },
-            modifier = Modifier.fillMaxWidth()
-        ) { Text("🗓️ Тепловая карта за год") }
-
-        Spacer(Modifier.height(20.dp))
-                Text("Дыхательные практики", style = MaterialTheme.typography.headlineSmall)
-        Text(
-            "Box breathing, 4-7-8, резонансное дыхание — 5 минут в день для снижения стресса и улучшения сна.",
-            style = MaterialTheme.typography.bodySmall
-        )
-        Button(
-            onClick = { showBreathing = true },
-            modifier = Modifier.fillMaxWidth()
-        ) { Text("🌬️ Открыть дыхательные практики") }
-
-        Spacer(Modifier.height(20.dp))
-                Text("Цели", style = MaterialTheme.typography.headlineSmall)
-        Text(
-            "Поставь цель и получи план достижения с прогнозом даты.",
-            style = MaterialTheme.typography.bodySmall
-        )
-        Button(
-            onClick = { showGoals = true },
-            modifier = Modifier.fillMaxWidth()
-        ) { Text("🎯 Открыть цели и план") }
-
-        Spacer(Modifier.height(20.dp))
-                Text("Планы питания", style = MaterialTheme.typography.headlineSmall)
-        Text(
-            "Кето, средиземноморская, интервальное голодание и другие — с пересчётом КБЖУ.",
-            style = MaterialTheme.typography.bodySmall
-        )
-        Button(
-            onClick = { showDietPlans = true },
-            modifier = Modifier.fillMaxWidth()
-        ) { Text("🍽 Открыть планы питания") }
-
-        Spacer(Modifier.height(20.dp))
-                Text("Челленджи", style = MaterialTheme.typography.headlineSmall)
-        Text(
-            "Недельные вызовы: тренировки, вода, белок, взвешивание.",
-            style = MaterialTheme.typography.bodySmall
-        )
-        Button(
-            onClick = { showChallenges = true },
-            modifier = Modifier.fillMaxWidth()
-        ) { Text("🏆 Открыть челленджи") }
-
-        Spacer(Modifier.height(20.dp))
-                Text("Health Connect", style = MaterialTheme.typography.headlineSmall)
-        Text(
-            "Синхронизация веса, шагов и сна с системным сервисом Android.",
-            style = MaterialTheme.typography.bodySmall
-        )
-        Button(
-            onClick = { showHealthConnect = true },
-            modifier = Modifier.fillMaxWidth()
-        ) { Text("⚙️ Настроить Health Connect") }
-
-        Spacer(Modifier.height(20.dp))
         // ============ ТЕМА ============
         Text("Тема", style = MaterialTheme.typography.headlineSmall)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -329,10 +239,10 @@ fun MoreScreen(
 
         Spacer(Modifier.height(12.dp))
 
-        // ============ ЭКСПОРТ / ИМПОРТ ============
+        // ============ ДАННЫЕ ============
         Text("Данные", style = MaterialTheme.typography.headlineSmall)
         Text(
-            "Резервная копия всего: профиль, программа, история, дневник питания. Файл JSON — можно хранить в облаке или перенести на другое устройство.",
+            "Резервная копия: профиль, программа, история, дневник питания.",
             style = MaterialTheme.typography.bodySmall
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -344,9 +254,7 @@ fun MoreScreen(
                 modifier = Modifier.weight(1f)
             ) { Text("💾 Экспорт") }
             OutlinedButton(
-                onClick = {
-                    openFileLauncher.launch(arrayOf("application/json", "*/*"))
-                },
+                onClick = { openFileLauncher.launch(arrayOf("application/json", "*/*")) },
                 modifier = Modifier.weight(1f)
             ) { Text("📂 Импорт") }
         }
@@ -355,8 +263,10 @@ fun MoreScreen(
 
         // ============ ВИДЖЕТ ============
         Text("Виджет", style = MaterialTheme.typography.headlineSmall)
-        Text("Виджет показывает следующую тренировку и стрик прямо на главном экране.",
-            style = MaterialTheme.typography.bodySmall)
+        Text(
+            "Виджет показывает следующую тренировку и метрики на главном экране.",
+            style = MaterialTheme.typography.bodySmall
+        )
         Button(
             onClick = {
                 val mgr = AppWidgetManager.getInstance(ctx)
@@ -374,12 +284,14 @@ fun MoreScreen(
             },
             modifier = Modifier.fillMaxWidth()
         ) { Text("Добавить виджет на главный экран") }
-        OutlinedButton({ showWidgetHelp = true }, Modifier.fillMaxWidth()) { Text("Как добавить вручную") }
+        OutlinedButton({ showWidgetHelp = true }, Modifier.fillMaxWidth()) {
+            Text("Как добавить вручную")
+        }
 
         Spacer(Modifier.height(20.dp))
 
         // ============ ДОСТИЖЕНИЯ ============
-                Text("Достижения", style = MaterialTheme.typography.headlineSmall)
+        Text("Достижения", style = MaterialTheme.typography.headlineSmall)
         AchievementEngine.all.forEach { a ->
             val isUnlocked = a.code in unlocked
             Card(Modifier.fillMaxWidth()) {
@@ -395,7 +307,10 @@ fun MoreScreen(
                         if (isUnlocked) {
                             achievements.firstOrNull { it.code == a.code }?.let {
                                 Text(
-                                    "Получено: ${SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()).format(Date(it.unlockedAt))}",
+                                    "Получено: ${
+                                        SimpleDateFormat("dd.MM.yyyy", Locale.getDefault())
+                                            .format(Date(it.unlockedAt))
+                                    }",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.primary
                                 )
@@ -409,21 +324,99 @@ fun MoreScreen(
                                 ShareUtils.shareText(ctx, text)
                             }
                         }) {
-                            Icon(
-                                Icons.Default.Share,
-                                contentDescription = "Поделиться"
-                            )
+                            Icon(Icons.Default.Share, contentDescription = "Поделиться")
                         }
                     }
                 }
             }
         }
+
+        Spacer(Modifier.height(20.dp))
+
+        // ============ ЦЕЛИ ============
+        Text("Цели", style = MaterialTheme.typography.headlineSmall)
+        Text(
+            "Поставь цель и получи план достижения с прогнозом даты.",
+            style = MaterialTheme.typography.bodySmall
+        )
+        Button({ showGoals = true }, Modifier.fillMaxWidth()) { Text("🎯 Открыть цели и план") }
+
+        Spacer(Modifier.height(20.dp))
+
+        // ============ ПЛАНЫ ПИТАНИЯ ============
+        Text("Планы питания", style = MaterialTheme.typography.headlineSmall)
+        Text(
+            "Кето, средиземноморская, интервальное голодание и другие.",
+            style = MaterialTheme.typography.bodySmall
+        )
+        Button({ showDietPlans = true }, Modifier.fillMaxWidth()) { Text("🍽 Открыть планы питания") }
+
+        Spacer(Modifier.height(20.dp))
+
+        // ============ ЧЕЛЛЕНДЖИ ============
+        Text("Челленджи", style = MaterialTheme.typography.headlineSmall)
+        Text(
+            "Недельные вызовы: тренировки, вода, белок, взвешивание.",
+            style = MaterialTheme.typography.bodySmall
+        )
+        Button({ showChallenges = true }, Modifier.fillMaxWidth()) { Text("🏆 Открыть челленджи") }
+
+        Spacer(Modifier.height(20.dp))
+
+        // ============ СТРУКТУРНЫЙ БАЛАНС ============
+        Text("Структурный баланс", style = MaterialTheme.typography.headlineSmall)
+        Text(
+            "Соотношение мышц-антагонистов: H:Q, жимы/тяги, бицепс/трицепс.",
+            style = MaterialTheme.typography.bodySmall
+        )
+        Button({ showStructuralBalance = true }, Modifier.fillMaxWidth()) {
+            Text("⚖️ Анализ структурного баланса")
+        }
+
+        Spacer(Modifier.height(20.dp))
+
+        // ============ АКТИВНОСТЬ ============
+        Text("Активность", style = MaterialTheme.typography.headlineSmall)
+        Text(
+            "Тепловая карта за год — как в GitHub.",
+            style = MaterialTheme.typography.bodySmall
+        )
+        Button({ showHeatmap = true }, Modifier.fillMaxWidth()) {
+            Text("🗓️ Тепловая карта за год")
+        }
+
+        Spacer(Modifier.height(20.dp))
+
+        // ============ ДЫХАНИЕ ============
+        Text("Дыхательные практики", style = MaterialTheme.typography.headlineSmall)
+        Text(
+            "Box breathing, 4-7-8, резонансное дыхание.",
+            style = MaterialTheme.typography.bodySmall
+        )
+        Button({ showBreathing = true }, Modifier.fillMaxWidth()) {
+            Text("🌬️ Открыть дыхательные практики")
+        }
+
+        Spacer(Modifier.height(20.dp))
+
+        // ============ HEALTH CONNECT ============
+        Text("Health Connect", style = MaterialTheme.typography.headlineSmall)
+        Text(
+            "Синхронизация веса, шагов, сна и тренировок с системным сервисом Android.",
+            style = MaterialTheme.typography.bodySmall
+        )
+        Button({ showHealthConnect = true }, Modifier.fillMaxWidth()) {
+            Text("⚙️ Настроить Health Connect")
+        }
+
         Spacer(Modifier.height(20.dp))
 
         // ============ ОБОРУДОВАНИЕ ============
         Text("Оборудование", style = MaterialTheme.typography.headlineSmall)
-        Text("Если снять галочку — упражнения с этим инвентарём будут заменены.",
-            style = MaterialTheme.typography.bodySmall)
+        Text(
+            "Если снять галочку — упражнения с этим инвентарём будут заменены.",
+            style = MaterialTheme.typography.bodySmall
+        )
 
         Text("Свободные веса", fontWeight = FontWeight.SemiBold)
         EquipmentToggle("Штанга", barbell, "barbell") { barbell = it }
@@ -437,7 +430,7 @@ fun MoreScreen(
         EquipmentToggle("Брусья", dipBar, "dipBar") { dipBar = it }
 
         Text("Тренажёры и блоки", fontWeight = FontWeight.SemiBold)
-        EquipmentToggle("Блочный тренажёр (кроссовер)", cableMachine, "cableMachine") { cableMachine = it }
+        EquipmentToggle("Блочный тренажёр", cableMachine, "cableMachine") { cableMachine = it }
         EquipmentToggle("Тяга верхнего блока", latPulldown, "latPulldown") { latPulldown = it }
         EquipmentToggle("Жим ногами", legPress, "legPress") { legPress = it }
         EquipmentToggle("Машина Смита", smithMachine, "smithMachine") { smithMachine = it }
@@ -458,10 +451,10 @@ fun MoreScreen(
 
         // ============ ТРАВМЫ ============
         Text("Травмы и ограничения", style = MaterialTheme.typography.headlineSmall)
-        EquipmentToggle("Колено", knee, null) { knee = it }
-        EquipmentToggle("Плечо", shoulder, null) { shoulder = it }
-        EquipmentToggle("Поясница", back, null) { back = it }
-        EquipmentToggle("Локоть", elbow, null) { elbow = it }
+        EquipmentToggle("Колено", knee, "injury_knee") { knee = it }
+        EquipmentToggle("Плечо", shoulder, "injury_shoulder") { shoulder = it }
+        EquipmentToggle("Поясница", back, "injury_back") { back = it }
+        EquipmentToggle("Локоть", elbow, "injury_elbow") { elbow = it }
 
         Button(
             onClick = { vm.saveProfile(buildUpdated(), regenerate = true) },
@@ -469,44 +462,42 @@ fun MoreScreen(
         ) { Text("Применить и перегенерировать") }
 
         Spacer(Modifier.height(20.dp))
+
+        // ============ ШКАЛА УСИЛИЯ ============
         Text("Шкала усилия", style = MaterialTheme.typography.headlineSmall)
         Text(
-            "Выбери, что удобнее: RPE (1–10, общая тяжесть) или RIR " +
-                "(0–5, сколько повторов осталось в запасе).",
+            "RPE (1–10, общая тяжесть) или RIR (0–5, сколько повторов осталось в запасе).",
             style = MaterialTheme.typography.bodySmall
         )
         EquipmentToggle("Использовать RIR вместо RPE", useRir, null) { useRir = it }
-
-        Button(
-            onClick = { vm.saveProfile(buildUpdated()) },
-            modifier = Modifier.fillMaxWidth()
-        ) { Text("Сохранить шкалу усилия") }
+        Button({ vm.saveProfile(buildUpdated()) }, Modifier.fillMaxWidth()) {
+            Text("Сохранить шкалу усилия")
+        }
 
         Spacer(Modifier.height(20.dp))
-                Text("Начало недели", style = MaterialTheme.typography.headlineSmall)
+
+        // ============ НАЧАЛО НЕДЕЛИ ============
+        Text("Начало недели", style = MaterialTheme.typography.headlineSmall)
         Text(
-            "Влияет на недельный отчёт, стрики и челленджи. " +
-                "В России привычнее понедельник, в США — воскресенье.",
+            "Влияет на недельный отчёт, стрики и челленджи.",
             style = MaterialTheme.typography.bodySmall
         )
         EquipmentToggle("Неделя начинается с понедельника", weekStartsMonday, null) {
             weekStartsMonday = it
         }
-
-        Button(
-            onClick = { vm.saveProfile(buildUpdated()) },
-            modifier = Modifier.fillMaxWidth()
-        ) { Text("Сохранить начало недели") }
+        Button({ vm.saveProfile(buildUpdated()) }, Modifier.fillMaxWidth()) {
+            Text("Сохранить начало недели")
+        }
 
         Spacer(Modifier.height(20.dp))
-        // ============ НАПОМИНАНИЯ ============
+
+        // ============ УМНЫЕ НАПОМИНАНИЯ ============
         Text("Умные напоминания", style = MaterialTheme.typography.headlineSmall)
         Text(
-            "Приложение само напоминает, когда нужно — с учётом твоих данных. " +
-                "Проверка каждые 2 часа в течение дня (8:00–22:00).",
+            "Приложение само напоминает, когда нужно — с учётом твоих данных.",
             style = MaterialTheme.typography.bodySmall
         )
-                EquipmentToggle("💧 Вода (если выпито мало)", smartWater, null) { smartWater = it }
+        EquipmentToggle("💧 Вода (если выпито мало)", smartWater, null) { smartWater = it }
         EquipmentToggle("⚖️ Взвешивание (если >7 дней)", smartWeighin, null) { smartWeighin = it }
         EquipmentToggle("🔋 Чек-ин утром", smartCheckIn, null) { smartCheckIn = it }
         EquipmentToggle("🏋️ Тренировка вечером", smartWorkout, null) { smartWorkout = it }
@@ -516,16 +507,18 @@ fun MoreScreen(
         EquipmentToggle("🏋️ Возвращайся (если 5+ дней)", smartMissed, null) { smartMissed = it }
         EquipmentToggle("📊 Стагнация веса (3 недели)", smartStagnation, null) { smartStagnation = it }
         EquipmentToggle("🎯 Цель близко (85–99%)", smartGoal, null) { smartGoal = it }
-
-        Button(
-            onClick = { vm.saveProfile(buildUpdated()) },
-            modifier = Modifier.fillMaxWidth()
-        ) { Text("Сохранить настройки напоминаний") }
+        Button({ vm.saveProfile(buildUpdated()) }, Modifier.fillMaxWidth()) {
+            Text("Сохранить настройки напоминаний")
+        }
 
         Spacer(Modifier.height(20.dp))
+
+        // ============ НАПОМИНАНИЯ ============
         Text("Напоминания", style = MaterialTheme.typography.headlineSmall)
-        Text("Тренировка в $hour:00 (вес — 8:00, итоги недели — Пн 10:00)",
-            style = MaterialTheme.typography.bodySmall)
+        Text(
+            "Тренировка в $hour:00 (вес — 8:00, итоги недели — Пн 10:00)",
+            style = MaterialTheme.typography.bodySmall
+        )
         Slider(hour.toFloat(), { hour = it.toInt() }, valueRange = 5f..23f, steps = 17)
         Button(
             onClick = {
@@ -554,11 +547,11 @@ fun MoreScreen(
                 "данные наружу, всё хранится локально.",
             style = MaterialTheme.typography.bodySmall
         )
-       Text(
-    "Exercise media © Gym visual — https://gymvisual.com/",
-    style = MaterialTheme.typography.bodySmall,
-    color = MaterialTheme.colorScheme.primary
-)
+        Text(
+            "Exercise data by RepDB (repdb.co)",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.primary
+        )
     }
 
     // ---- Диалог подтверждения импорта ----
@@ -618,13 +611,9 @@ private fun EquipmentToggle(
     onChange: (Boolean) -> Unit
 ) {
     Row(
-        Modifier
-            .fillMaxWidth()
-            .height(44.dp)
-            .padding(vertical = 2.dp),
+        Modifier.fillMaxWidth().height(44.dp).padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Иконка или пустой placeholder — чтобы чекбоксы стояли на одной вертикали
         if (flagName != null) {
             EquipmentIcon(flagName = flagName, size = 24)
         } else {
@@ -635,4 +624,3 @@ private fun EquipmentToggle(
         Text(label, style = MaterialTheme.typography.bodyMedium)
     }
 }
-
