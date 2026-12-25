@@ -20,10 +20,6 @@ import coil.compose.SubcomposeAsyncImage
 import com.example.coach.data.ExerciseLibrary
 import com.example.coach.data.MediaResolver
 
-/**
- * Картинка упражнения — GIF (если есть), иначе статичная миниатюра,
- * иначе заглушка 🏋️.
- */
 @Composable
 fun ExerciseImage(
     exerciseName: String,
@@ -31,12 +27,8 @@ fun ExerciseImage(
     size: Int = 80
 ) {
     val info = remember(exerciseName) { ExerciseLibrary.info(exerciseName) }
-    val gifModel = remember(info) {
-        MediaResolver.resolveAssetPath(info?.gifUrl)
-    }
-    val imageModel = remember(info) {
-        MediaResolver.resolveAssetPath(info?.imageUrl)
-    }
+    val gifModel = remember(info) { MediaResolver.resolveAssetPath(info?.gifUrl) }
+    val imageModel = remember(info) { MediaResolver.resolveAssetPath(info?.imageUrl) }
     val model = gifModel ?: imageModel
 
     if (model != null) {
@@ -61,11 +53,6 @@ fun ExerciseImage(
     }
 }
 
-/**
- * Ряд «иконок» мышц.
- * Восстановлен как fallback: показывает компактные текстовые «чипы» с названиями мышц.
- * Старые иконки из RepDB (images/muscles/) больше не используются — их заменил новый датасет.
- */
 @Composable
 fun MuscleIconsRow(
     muscles: List<String>,
@@ -73,15 +60,9 @@ fun MuscleIconsRow(
     iconSize: Int = 22
 ) {
     if (muscles.isEmpty()) return
-    Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
+    Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         muscles.take(3).forEach { muscle ->
-            Surface(
-                shape = RoundedCornerShape(4.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant
-            ) {
+            Surface(shape = RoundedCornerShape(4.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
                 Text(
                     text = muscle.take(12),
                     style = MaterialTheme.typography.labelSmall,
@@ -92,18 +73,51 @@ fun MuscleIconsRow(
     }
 }
 
-/**
- * Заглушка для иконки инвентаря.
- * Старые иконки из RepDB (images/equipment/) больше не используются.
- * Функция оставлена, чтобы не ломать экраны — рендерит пустое место.
- */
 @Composable
 fun EquipmentIcon(
     flagName: String,
     modifier: Modifier = Modifier,
     size: Int = 24
 ) {
-    // Пустая заглушка — ничего не рисует.
-    // Можно заменить на эмодзи, если нужна визуализация:
-    // Text(text = emojiFor(flagName), modifier = modifier, style = ...)
+    val emoji = equipmentEmoji(flagName)
+    Box(
+        modifier = modifier.size(size.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(emoji, style = MaterialTheme.typography.titleMedium)
+    }
+}
+
+private fun equipmentEmoji(flagName: String): String = when {
+    flagName.startsWith("injury_") -> when (flagName.removePrefix("injury_")) {
+        "knee" -> "🦵"
+        "shoulder" -> "💪"
+        "back" -> "🔙"
+        "elbow" -> "💪"
+        else -> "⚠️"
+    }
+    flagName == "barbell" -> "🏋️"
+    flagName == "dumbbells" -> "💪"
+    flagName == "kettlebell" -> "🔔"
+    flagName == "weightPlates" -> "🟠"
+    flagName == "ezBar" -> "〰️"
+    flagName == "bench" -> "🛋️"
+    flagName == "squatRack" -> "🏗️"
+    flagName == "pullupBar" -> "🎯"
+    flagName == "dipBar" -> "🤸"
+    flagName == "cableMachine" -> "🪢"
+    flagName == "latPulldown" -> "⬇️"
+    flagName == "legPress" -> "🦵"
+    flagName == "smithMachine" -> "🔧"
+    flagName == "hackSquat" -> "🦿"
+    flagName == "cardioMachine" -> "🏃"
+    flagName == "resistanceBands" -> "🎗️"
+    flagName == "mat" -> "🟩"
+    flagName == "foamRoller" -> "📜"
+    flagName == "medicineBall" -> "⚽"
+    flagName == "battleRopes" -> "🪢"
+    flagName == "plyoBox" -> "📦"
+    flagName == "weightVest" -> "🦺"
+    flagName == "trx" -> "🎪"
+    else -> "🏋️"
 }
