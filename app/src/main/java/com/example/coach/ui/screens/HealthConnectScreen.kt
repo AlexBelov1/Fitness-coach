@@ -34,6 +34,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.setValue
 import androidx.health.connect.client.PermissionController
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.coach.ui.CoachViewModel
@@ -211,7 +215,56 @@ private fun HealthConnectDataCards(
             ) { Text("📤 Записать вес") }
         }
     }
-
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Тренировки", fontWeight = FontWeight.Medium)
+            Text(
+                "Записать последнюю тренировку в Health Connect — она появится в Google Fit и других приложениях.",
+                style = MaterialTheme.typography.bodySmall
+            )
+            Button(
+                onClick = {
+                    scope.launch {
+                        try {
+                            val success = vm.writeLastWorkoutToHealthConnect()
+                            Toast.makeText(
+                                context,
+                                if (success) "✅ Тренировка записана" else "Нет тренировок для записи",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        } catch (t: Throwable) {
+                            Toast.makeText(context, "Ошибка: ${t.message}", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                },
+                enabled = permissionsGranted,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("📤 Записать последнюю тренировку") }
+        }
+    }
+        var autoSync by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        autoSync = vm.profile.value?.autoSyncWorkoutsToHealthConnect ?: false
+    }
+    Card(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.padding(12.dp).fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            androidx.compose.material3.Checkbox(
+                checked = autoSync,
+                onCheckedChange = {
+                    autoSync = it
+                    vm.setAutoSyncWorkouts(it)
+                }
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                "Автоматически записывать каждую тренировку",
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+    }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Шаги за сегодня", fontWeight = FontWeight.Medium)
