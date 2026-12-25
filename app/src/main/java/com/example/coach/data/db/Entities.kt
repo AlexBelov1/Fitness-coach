@@ -224,3 +224,18 @@ data class GoalEntity(
     val createdAt: Long = System.currentTimeMillis(),
     val isArchived: Boolean = false
 )
+@Entity(tableName = "exercise")
+data class ExerciseEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val dayId: Long,
+    val name: String,
+    val sets: Int,
+    val repsLow: Int,
+    val repsHigh: Int,
+    val restSec: Int,
+    val isCompound: Boolean,
+    val orderIndex: Int,
+    val currentWeightKg: Double,
+    val isUnilateral: Boolean = false,
+    val repsPerSet: String? = null   // ← НОВОЕ: "12,10,8,6" через запятую; null = использовать repsLow..repsHigh
+)
