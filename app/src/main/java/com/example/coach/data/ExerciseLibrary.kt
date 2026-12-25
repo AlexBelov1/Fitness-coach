@@ -125,7 +125,17 @@ object ExerciseLibrary {
                     // --- Русское название: сначала из маппинга, потом из name_ru ---
                     val nameRu = namesRu[name.lowercase()]
                         ?: ex.optString("name_ru", "").takeIf { it.isNotBlank() }
+// В конце цикла, перед result[name] = ExerciseInfo(...)
+val nameRuFinal = nameRu ?: ExerciseFallback.map[name]?.nameRu
+val techniqueFinal = technique.ifBlank { ExerciseFallback.map[name]?.technique ?: "" }
 
+result[name] = ExerciseInfo(
+    name = name,
+    nameRu = nameRuFinal,
+    // ...
+    technique = techniqueFinal,
+    // ...
+)
                     result[name] = ExerciseInfo(
                         name = name,
                         nameRu = nameRu,
