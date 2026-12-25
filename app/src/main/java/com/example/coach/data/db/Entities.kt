@@ -61,6 +61,7 @@ data class ProfileEntity(
     val smartGoalEnabled: Boolean = true,
     val useRir: Boolean = false,   // ← НОВОЕ: использовать RIR вместо RPE
     val weekStartsMonday: Boolean = true,   // ← НОВОЕ: true = Пн, false = Вс
+    val autoSyncWorkoutsToHealthConnect: Boolean = false,  // ← НОВОЕ
     val selectedDiet: String = "BALANCED",
     val fastingStartHour: Int = 12,
     val fastingEndHour: Int = 20
