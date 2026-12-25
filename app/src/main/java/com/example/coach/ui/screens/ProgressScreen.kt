@@ -40,6 +40,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.coach.data.db.ProfileEntity
 import com.example.coach.ui.CoachViewModel
 import com.example.coach.util.PhotoStorage
+import com.example.coach.ui.screens.PhotoCompareScreen
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -56,6 +57,7 @@ fun ProgressScreen(vm: CoachViewModel, profile: ProfileEntity) {
 
     var showWeightDialog by remember { mutableStateOf(false) }
     var showMeasurements by remember { mutableStateOf(false) }
+    var showPhotoCompare by remember { mutableStateOf(false) }
     var todayWeight by remember { mutableStateOf<Double?>(null) }
     val dateFmt = remember { SimpleDateFormat("dd.MM", Locale.getDefault()) }
 
@@ -66,7 +68,10 @@ fun ProgressScreen(vm: CoachViewModel, profile: ProfileEntity) {
         val todayStart = cal.timeInMillis
         todayWeight = weights.firstOrNull { it.date >= todayStart }?.weightKg
     }
-
+    if (showPhotoCompare) {
+        PhotoCompareScreen(vm = vm, onBack = { showPhotoCompare = false })
+        return
+    }
     if (showMeasurements) {
         MeasurementScreen(
             onBack = { showMeasurements = false },
@@ -111,7 +116,8 @@ fun ProgressScreen(vm: CoachViewModel, profile: ProfileEntity) {
             OutlinedButton(onClick = { showWeightDialog = true }) {
                 Text(if (todayWeight != null) "Изменить вес" else "+ Вес")
             }
-            OutlinedButton(onClick = { showMeasurements = true }) { Text("Замеры и фото") }
+            OutlinedButton(onClick = { showMeasurements = true }) { Text("Замеры") }
+            OutlinedButton(onClick = { showPhotoCompare = true }) { Text("📸 Сравнить") }
         }
         if (todayWeight != null) {
             Text(
