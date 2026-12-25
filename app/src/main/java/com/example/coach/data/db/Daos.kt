@@ -69,6 +69,8 @@ interface ExerciseDao {
     suspend fun maxOrderIndex(dayId: Long): Int?
     @Query("UPDATE exercise SET isUnilateral = :unilateral WHERE name = :name")
     suspend fun updateUnilateral(name: String, unilateral: Boolean)
+    @Query("UPDATE exercise SET repsPerSet = :scheme WHERE id = :exerciseId")
+suspend fun updateRepsPerSet(exerciseId: Long, scheme: String?)
 }
 
 @Dao
