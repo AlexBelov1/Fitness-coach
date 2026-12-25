@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,10 +22,12 @@ import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Link
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -35,7 +38,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -45,14 +47,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.coach.data.ExerciseLibrary
 import com.example.coach.data.db.ExerciseEntity
 import com.example.coach.data.db.WorkoutDayEntity
 import com.example.coach.ui.CoachViewModel
-import androidx.compose.material.icons.filled.Link
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.AlertDialog
-import com.example.coach.data.ExerciseLibrary
-import com.example.coach.data.db.ExerciseEntity
 
 @Composable
 fun EditProgramScreen(
@@ -64,7 +62,6 @@ fun EditProgramScreen(
     val days by vm.currentDays.collectAsStateWithLifecycle()
 
     Column(Modifier.fillMaxSize()) {
-        // --- Заголовок ---
         Row(
             Modifier.fillMaxWidth().padding(8.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -89,7 +86,7 @@ fun EditProgramScreen(
         LazyColumn(
             Modifier.fillMaxSize().padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)
+            contentPadding = PaddingValues(bottom = 24.dp)
         ) {
             items(days, key = { it.id }) { day ->
                 DayEditCard(vm, day)
@@ -102,13 +99,13 @@ fun EditProgramScreen(
 private fun DayEditCard(vm: CoachViewModel, day: WorkoutDayEntity) {
     val exercises by vm.exercisesFor(day.id)
         .collectAsStateWithLifecycle(initialValue = emptyList())
-    var showSupersetDialog by remember { mutableStateOf(false) }
+
     var showAddDialog by remember { mutableStateOf(false) }
     var showRenameDialog by remember { mutableStateOf(false) }
+    var showSupersetDialog by remember { mutableStateOf(false) }
 
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            // --- Заголовок дня ---
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     day.name,
@@ -119,16 +116,15 @@ private fun DayEditCard(vm: CoachViewModel, day: WorkoutDayEntity) {
                 IconButton(onClick = { showRenameDialog = true }) {
                     Icon(Icons.Default.Edit, contentDescription = "Переименовать")
                 }
-                IconButton(onClick = { showAddDialog = true })
+                IconButton(onClick = { showAddDialog = true }) {
+                    Icon(Icons.Default.Add, contentDescription = "Добавить упражнение")
+                }
                 IconButton(onClick = { showSupersetDialog = true }) {
                     Icon(Icons.Default.Link, contentDescription = "Суперсеты")
-                }{
-                    Icon(Icons.Default.Add, contentDescription = "Добавить упражнение")
                 }
             }
 
-            // --- Список упражнений ---
-                        exercises.forEachIndexed { idx, ex ->
+            exercises.forEachIndexed { idx, ex ->
                 ExerciseEditRow(
                     ex = ex,
                     isFirst = idx == 0,
@@ -152,7 +148,6 @@ private fun DayEditCard(vm: CoachViewModel, day: WorkoutDayEntity) {
         }
     }
 
-    // --- Диалог добавления упражнения ---
     if (showAddDialog) {
         AddExerciseDialog(
             existingNames = exercises.map { it.name }.toSet(),
@@ -164,7 +159,6 @@ private fun DayEditCard(vm: CoachViewModel, day: WorkoutDayEntity) {
         )
     }
 
-    // --- Диалог переименования ---
     if (showRenameDialog) {
         var name by remember { mutableStateOf(day.name) }
         AlertDialog(
@@ -190,7 +184,8 @@ private fun DayEditCard(vm: CoachViewModel, day: WorkoutDayEntity) {
             }
         )
     }
-        if (showSupersetDialog) {
+
+    if (showSupersetDialog) {
         SupersetDialog(
             exercises = exercises,
             onDismiss = { showSupersetDialog = false },
@@ -224,8 +219,15 @@ private fun ExerciseEditRow(
     ) {
         Column(Modifier.padding(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                if (ex.supersetGroup != null) {
+                    Text(
+                        "🔗 ",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.tertiary
+                    )
+                }
                 Text(
-                    ex.name,
+                    ExerciseLibrary.info(ex.name)?.nameRu ?: ex.name,
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier.weight(1f)
@@ -236,7 +238,7 @@ private fun ExerciseEditRow(
                     color = MaterialTheme.colorScheme.primary
                 )
             }
-                        Row(
+            Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
@@ -254,7 +256,8 @@ private fun ExerciseEditRow(
                     Icon(Icons.Default.Delete, contentDescription = "Удалить")
                 }
             }
-                                   if (showSettings) {
+
+            if (showSettings) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         "Подходов: ${ex.sets}",
@@ -287,6 +290,7 @@ private fun ExerciseEditRow(
                     )
                 }
             }
+        }
     }
 }
 
@@ -297,15 +301,16 @@ private fun AddExerciseDialog(
     onPick: (String) -> Unit
 ) {
     var query by remember { mutableStateOf("") }
-    val all = com.example.coach.data.ExerciseLibrary.all
+    val all = ExerciseLibrary.all
 
     val list = remember(query, existingNames) {
         all.values
             .filter {
-                query.isBlank() || it.name.contains(query, ignoreCase = true)
+                query.isBlank() || it.name.contains(query, ignoreCase = true) ||
+                    (it.nameRu?.contains(query, ignoreCase = true) == true)
             }
             .filter { it.name !in existingNames }
-            .sortedBy { it.name }
+            .sortedBy { it.nameRu ?: it.name }
             .take(50)
     }
 
@@ -336,7 +341,10 @@ private fun AddExerciseDialog(
                                 modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)
                             ) {
                                 Column(Modifier.padding(8.dp)) {
-                                    Text(info.name, style = MaterialTheme.typography.bodyMedium)
+                                    Text(
+                                        info.nameRu ?: info.name,
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
                                     Text(
                                         info.primaryMuscles.joinToString(),
                                         style = MaterialTheme.typography.bodySmall,
@@ -352,6 +360,7 @@ private fun AddExerciseDialog(
         confirmButton = { TextButton(onClick = onDismiss) { Text("Закрыть") } }
     )
 }
+
 @Composable
 private fun RepsSchemeEditor(
     currentScheme: String?,
@@ -416,6 +425,7 @@ private fun RepsSchemeEditor(
         }
     }
 }
+
 @Composable
 private fun SupersetDialog(
     exercises: List<ExerciseEntity>,
@@ -430,39 +440,53 @@ private fun SupersetDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    "Выбери два упражнения, чтобы объединить их в суперсет (или разъединить, если уже в одном).",
+                    "Выбери два упражнения, чтобы объединить их в суперсет " +
+                        "(или разъединить, если уже в одном).",
                     style = MaterialTheme.typography.bodySmall
                 )
-                exercises.forEach { ex ->
-                    val isSelected = ex.id in selected
-                    val isInSuperset = ex.supersetGroup != null
-                    Card(
-                        onClick = {
-                            selected = if (isSelected) selected - ex.id else selected + ex.id
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            Modifier.padding(8.dp).fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Checkbox(
-                                checked = isSelected,
-                                onCheckedChange = {
-                                    selected = if (it) selected + ex.id else selected - ex.id
-                                }
-                            )
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    ExerciseLibrary.info(ex.name)?.nameRu ?: ex.name,
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
-                                if (isInSuperset) {
-                                    Text(
-                                        "🔗 уже в суперсете",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.tertiary
+                if (exercises.size < 2) {
+                    Text(
+                        "Нужно минимум 2 упражнения в дне.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    LazyColumn(Modifier.height(300.dp)) {
+                        items(exercises) { ex ->
+                            val isSelected = ex.id in selected
+                            val isInSuperset = ex.supersetGroup != null
+                            Card(
+                                onClick = {
+                                    selected = if (isSelected) selected - ex.id
+                                    else if (selected.size < 2) selected + ex.id
+                                    else selected
+                                },
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)
+                            ) {
+                                Row(
+                                    Modifier.padding(8.dp).fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Checkbox(
+                                        checked = isSelected,
+                                        onCheckedChange = { checked ->
+                                            selected = if (checked) selected + ex.id
+                                            else selected - ex.id
+                                        }
                                     )
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            ExerciseLibrary.info(ex.name)?.nameRu ?: ex.name,
+                                            style = MaterialTheme.typography.bodyMedium
+                                        )
+                                        if (isInSuperset) {
+                                            Text(
+                                                "🔗 уже в суперсете",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.tertiary
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
