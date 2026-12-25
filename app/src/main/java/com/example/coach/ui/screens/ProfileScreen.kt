@@ -40,6 +40,7 @@ import com.example.coach.domain.CoachAdvisor
 import com.example.coach.domain.OneRepMax
 import com.example.coach.ui.CoachViewModel
 import com.example.coach.ui.components.MuscleMap
+import com.example.coach.ui.screens.PhotoCompareScreen
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -61,6 +62,7 @@ fun ProfileScreen(vm: CoachViewModel) {
     val dateFmt = remember { SimpleDateFormat("dd.MM.yy", Locale.getDefault()) }
 
     var showEditQuestionnaire by remember { mutableStateOf(false) }
+    var showPhotoCompare by remember { mutableStateOf(false) }
     var showWeeklyReport by remember { mutableStateOf(false) }
     var selectedLift by remember { mutableStateOf("Приседания со штангой") }
 
@@ -75,7 +77,10 @@ fun ProfileScreen(vm: CoachViewModel) {
         WeeklyReportScreen(vm = vm, onBack = { showWeeklyReport = false })
         return
     }
-
+    if (showPhotoCompare) {
+        PhotoCompareScreen(vm = vm, onBack = { showPhotoCompare = false })
+        return
+    }
     val prs = remember(setLogs) {
         val result = mutableMapOf<String, Double>()
         setLogs.groupBy { it.exerciseName }.forEach { (name, sets) ->
@@ -100,8 +105,8 @@ fun ProfileScreen(vm: CoachViewModel) {
     ) {
         Text("Профиль", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
 
-                Button({ showWeeklyReport = true }, Modifier.fillMaxWidth()) { Text("📊 Недельный отчёт") }
-
+        Button({ showWeeklyReport = true }, Modifier.fillMaxWidth()) { Text("📊 Недельный отчёт") }
+        Button({ showPhotoCompare = true }, Modifier.fillMaxWidth()) { Text("📸 Сравнить фото") }
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
         Button(
