@@ -69,9 +69,11 @@ data class TemplateItem(
     val prot: Double,
     val fat: Double,
     val carb: Double,
-    val barcode: String?
+    val barcode: String?,
+    val fiber: Double = 0.0,
+    val salt: Double = 0.0,
+    val sugar: Double = 0.0
 )
-
 @Composable
 fun NutritionScreen(vm: CoachViewModel, profile: ProfileEntity) {
     val profileState by vm.profile.collectAsStateWithLifecycle()
@@ -414,7 +416,7 @@ fun NutritionScreen(vm: CoachViewModel, profile: ProfileEntity) {
             isFavorite = isFav,
             onToggleFavorite = { vm.setProductFavorite(pp.barcode, !isFav) },
             onDismiss = { portionProduct = null },
-            onConfirm = { grams ->
+                        onConfirm = { grams ->
                 val factor = grams / 100.0
                 vm.addFoodEntry(
                     FoodEntryEntity(
@@ -426,7 +428,10 @@ fun NutritionScreen(vm: CoachViewModel, profile: ProfileEntity) {
                         proteins = pp.proteinsPer100g * factor,
                         fats = pp.fatsPer100g * factor,
                         carbs = pp.carbsPer100g * factor,
-                        barcode = pp.barcode
+                        barcode = pp.barcode,
+                        fiber = pp.fiberPer100g * factor,
+                        salt = pp.saltPer100g * factor,
+                        sugar = pp.sugarPer100g * factor
                     )
                 )
                 portionProduct = null
@@ -521,21 +526,24 @@ fun NutritionScreen(vm: CoachViewModel, profile: ProfileEntity) {
                                     showTemplatesDialog = false
                                     val targetMeal = portionMeal
                                     scope.launch {
-                                        items.forEach { item ->
-                                            vm.addFoodEntry(
-                                                FoodEntryEntity(
-                                                    date = System.currentTimeMillis(),
-                                                    mealType = targetMeal,
-                                                    productName = item.name,
-                                                    grams = item.grams,
-                                                    calories = item.cal,
-                                                    proteins = item.prot,
-                                                    fats = item.fat,
-                                                    carbs = item.carb,
-                                                    barcode = item.barcode
-                                                )
+                                                                            items.forEach { item ->
+                                        vm.addFoodEntry(
+                                            FoodEntryEntity(
+                                                date = System.currentTimeMillis(),
+                                                mealType = targetMeal,
+                                                productName = item.name,
+                                                grams = item.grams,
+                                                calories = item.cal,
+                                                proteins = item.prot,
+                                                fats = item.fat,
+                                                carbs = item.carb,
+                                                barcode = item.barcode,
+                                                fiber = item.fiber,
+                                                salt = item.salt,
+                                                sugar = item.sugar
                                             )
-                                        }
+                                        )
+                                    }
                                     }
                                     Toast.makeText(context, "Добавлено ${items.size}", Toast.LENGTH_SHORT).show()
                                 }) { Text("Применить") }
@@ -554,13 +562,14 @@ fun NutritionScreen(vm: CoachViewModel, profile: ProfileEntity) {
         SaveTemplateDialog(
             mealEntries = foodEntries.filter { it.mealType == templateMeal },
             onDismiss = { saveTemplateFor = null },
-            onSave = { name ->
+                onSave = { name ->
                 val entries = foodEntries.filter { it.mealType == templateMeal }
                 val items = entries.map {
                     TemplateItem(
                         name = it.productName, grams = it.grams,
                         cal = it.calories, prot = it.proteins,
-                        fat = it.fats, carb = it.carbs, barcode = it.barcode
+                        fat = it.fats, carb = it.carbs, barcode = it.barcode,
+                        fiber = it.fiber, salt = it.salt, sugar = it.sugar
                     )
                 }
                 val json = Gson().toJson(items)
