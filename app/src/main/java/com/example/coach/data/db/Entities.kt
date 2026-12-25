@@ -168,7 +168,10 @@ data class FoodProductEntity(
     val carbsPer100g: Double,
     val servingSizeG: Double? = null,
     val isUserCreated: Boolean = false,
-    val isFavorite: Boolean = false
+    val isFavorite: Boolean = false,
+    val fiberPer100g: Double = 0.0,   // ← НОВОЕ
+    val saltPer100g: Double = 0.0,    // ← НОВОЕ
+    val sugarPer100g: Double = 0.0    // ← НОВОЕ
 )
 
 @Entity(tableName = "food_entry")
