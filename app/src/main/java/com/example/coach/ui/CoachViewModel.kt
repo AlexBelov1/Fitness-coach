@@ -12,7 +12,6 @@ import com.example.coach.data.HealthConnectRepository
 import com.example.coach.data.db.AppDatabase
 import com.example.coach.data.db.CheckInEntity
 import com.example.coach.data.db.ExerciseEntity
-import com.example.coach.data.db.ExerciseSessionRecord
 import com.example.coach.data.db.FoodEntryEntity
 import com.example.coach.data.db.FoodProductEntity
 import com.example.coach.data.db.FoodTemplateEntity
@@ -200,6 +199,8 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
                     note = note
                 )
             )
+            val entryDate = db.log().all().firstOrNull { it.id == entryId }?.date
+                ?: System.currentTimeMillis()
             db.setLog().insertAll(setLogs.map { it.copy(entryId = entryId) })
             // Автосинк в Health Connect (если включён)
             val profileForSync = db.profile().get()
@@ -927,7 +928,6 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
             logs = logs.value
         )
     }
-}
 
 data class WorkoutSummary(
     val dayName: String,
@@ -1215,4 +1215,5 @@ object ProgramGenerator {
             db.profile().save(current.copy(autoSyncWorkoutsToHealthConnect = enabled))
         }
     }
+}
 }
