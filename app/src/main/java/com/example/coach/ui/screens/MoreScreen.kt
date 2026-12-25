@@ -60,6 +60,7 @@ import com.example.coach.ui.screens.DietPlansScreen
 import com.example.coach.ui.screens.GoalsScreen
 import com.example.coach.ui.screens.BreathingScreen
 import com.example.coach.util.ShareUtils
+import com.example.coach.ui.screens.HeatmapScreen
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -111,6 +112,7 @@ fun MoreScreen(
     var showDietPlans by remember { mutableStateOf(false) }
     var showGoals by remember { mutableStateOf(false) }
     var showBreathing by remember { mutableStateOf(false) }
+    var showHeatmap by remember { mutableStateOf(false) }
     var smartWater by remember { mutableStateOf(profile.smartWaterEnabled) }
     var smartWeighin by remember { mutableStateOf(profile.smartWeighinEnabled) }
     var smartCheckIn by remember { mutableStateOf(profile.smartCheckInEnabled) }
@@ -195,6 +197,10 @@ fun MoreScreen(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        if (showHeatmap) {
+            HeatmapScreen(vm = vm, onBack = { showHeatmap = false })
+            return
+        }
         if (showBreathing) {
             BreathingScreen(onBack = { showBreathing = false })
             return
@@ -215,6 +221,17 @@ fun MoreScreen(
             HealthConnectScreen(vm = vm, onBack = { showHealthConnect = false })
             return
         }
+                Text("Активность", style = MaterialTheme.typography.headlineSmall)
+        Text(
+            "Тепловая карта за год — как в GitHub. Видно, где были тренировки, а где «дыры».",
+            style = MaterialTheme.typography.bodySmall
+        )
+        Button(
+            onClick = { showHeatmap = true },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("🗓️ Тепловая карта за год") }
+
+        Spacer(Modifier.height(20.dp))
                 Text("Дыхательные практики", style = MaterialTheme.typography.headlineSmall)
         Text(
             "Box breathing, 4-7-8, резонансное дыхание — 5 минут в день для снижения стресса и улучшения сна.",
