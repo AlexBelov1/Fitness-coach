@@ -36,7 +36,6 @@ object ExerciseLibrary {
 
     fun info(name: String): ExerciseInfo? = _all[name]
 
-    /** Альтернативы: сначала из JSON (relations), потом динамически по группе мышц. */
     fun alternatives(name: String): List<String> {
         val info = _all[name] ?: return emptyList()
         if (info.alternatives.isNotEmpty()) return info.alternatives
@@ -58,6 +57,10 @@ object ExerciseLibrary {
 
     private fun loadFromJson(context: Context): Map<String, ExerciseInfo> {
         val result = mutableMapOf<String, ExerciseInfo>()
+
+        // Загружаем маппинг русских названий (если файл есть)
+        val namesRu = loadNamesRu(context)
+
         try {
             val jsonText = context.assets.open("exercises.json")
                 .bufferedReader().use { it.readText() }
@@ -73,6 +76,7 @@ object ExerciseLibrary {
                     val name = ex.optString("name", "")
                     if (name.isEmpty()) continue
 
+                    // --- Мышцы (с fallback на target/muscle_group) ---
                     val primaryMuscles = mutableListOf<String>()
                     ex.optJSONArray("primary_muscles")?.let { arr ->
                         for (j in 0 until arr.length()) primaryMuscles += arr.getString(j)
@@ -90,7 +94,6 @@ object ExerciseLibrary {
                     }
 
                     val equipment = ex.optString("equipment", "")
-
                     val mechanics = ex.optString("mechanic", "").lowercase()
                     val compound = mechanics == "compound" ||
                         equipment.contains("barbell", true) ||
@@ -105,6 +108,7 @@ object ExerciseLibrary {
                         name.contains("wall sit", true) ||
                         name.contains("isometric", true)
 
+                    // --- Техника (fallback-цепочка) ---
                     val technique = parseTechnique(ex)
 
                     val tips = mutableListOf<String>()
@@ -118,7 +122,9 @@ object ExerciseLibrary {
                     val imageUrl = ex.optString("image_url", "").takeIf { it.isNotBlank() }
                         ?: ex.optString("image", "").takeIf { it.isNotBlank() }
 
-                    val nameRu = ex.optString("name_ru", "").takeIf { it.isNotBlank() }
+                    // --- Русское название: сначала из маппинга, потом из name_ru ---
+                    val nameRu = namesRu[name.lowercase()]
+                        ?: ex.optString("name_ru", "").takeIf { it.isNotBlank() }
 
                     result[name] = ExerciseInfo(
                         name = name,
@@ -145,7 +151,28 @@ object ExerciseLibrary {
         return result
     }
 
+    /** Загружает маппинг английское название → русское из assets/exercise_names_ru.json. */
+    private fun loadNamesRu(context: Context): Map<String, String> {
+        return try {
+            val text = context.assets.open("exercise_names_ru.json")
+                .bufferedReader().use { it.readText() }
+            val obj = JSONObject(text)
+            val map = mutableMapOf<String, String>()
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                map[key.lowercase()] = obj.getString(key)
+            }
+            map
+        } catch (e: Exception) {
+            Log.w(TAG, "exercise_names_ru.json not found, using English names", e)
+            emptyMap()
+        }
+    }
+
+    /** Пробует разные варианты структуры JSON для техники. */
     private fun parseTechnique(ex: JSONObject): String {
+        // 1. instructions как объект с языками
         val instrObj = ex.optJSONObject("instructions")
         if (instrObj != null) {
             for (key in listOf("ru", "rus", "russian", "en", "eng", "english")) {
@@ -154,9 +181,11 @@ object ExerciseLibrary {
             }
         }
 
+        // 2. instructions как строка
         val instrStr = ex.optString("instructions", "")
         if (instrStr.isNotBlank() && instrStr.length > 10) return instrStr
 
+        // 3. instruction_steps как объект с массивами языков
         val stepsObj = ex.optJSONObject("instruction_steps")
         if (stepsObj != null) {
             for (key in listOf("ru", "rus", "russian", "en", "eng", "english")) {
@@ -169,6 +198,7 @@ object ExerciseLibrary {
             }
         }
 
+        // 4. instruction_steps как плоский массив
         val stepsArr = ex.optJSONArray("instruction_steps")
         if (stepsArr != null && stepsArr.length() > 0) {
             return (0 until stepsArr.length()).joinToString("\n") { idx ->
@@ -176,6 +206,7 @@ object ExerciseLibrary {
             }
         }
 
+        // 5. description
         val desc = ex.optString("description", "")
         if (desc.isNotBlank()) return desc
 
