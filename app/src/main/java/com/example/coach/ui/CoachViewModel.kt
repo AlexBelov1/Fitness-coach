@@ -37,6 +37,8 @@ import com.example.coach.domain.TdeeEngine
 import com.example.coach.domain.DietMacros
 import com.example.coach.domain.DietPlan
 import com.example.coach.domain.DietPlans
+import com.example.coach.domain.BalanceRatio
+import com.example.coach.domain.StructuralBalanceEngine
 import com.example.coach.widget.CoachWidget
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -1145,4 +1147,6 @@ object ProgramGenerator {
         }
         return kotlin.math.max(minWeight, rounded)
     }
+        fun getStructuralBalance(days: Int = 30): List<BalanceRatio> =
+        StructuralBalanceEngine.analyze(setLogs.value, days)
 }
