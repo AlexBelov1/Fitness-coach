@@ -182,7 +182,10 @@ data class FoodEntryEntity(
     val proteins: Double,
     val fats: Double,
     val carbs: Double,
-    val barcode: String? = null
+    val barcode: String? = null,
+    val fiber: Double = 0.0,   // ← НОВОЕ: клетчатка, г
+    val salt: Double = 0.0,    // ← НОВОЕ: соль, г
+    val sugar: Double = 0.0    // ← НОВОЕ: сахар, г
 )
 @Entity(tableName = "check_in")
 data class CheckInEntity(
