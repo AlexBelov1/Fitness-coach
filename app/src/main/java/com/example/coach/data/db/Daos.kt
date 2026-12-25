@@ -71,6 +71,11 @@ interface ExerciseDao {
     suspend fun updateUnilateral(name: String, unilateral: Boolean)
     @Query("UPDATE exercise SET repsPerSet = :scheme WHERE id = :exerciseId")
 suspend fun updateRepsPerSet(exerciseId: Long, scheme: String?)
+    @Query("UPDATE exercise SET supersetGroup = :group WHERE id = :exerciseId")
+suspend fun updateSupersetGroup(exerciseId: Long, group: Int?)
+
+@Query("UPDATE exercise SET supersetGroup = :group WHERE dayId = :dayId AND id IN (:ids)")
+suspend fun updateSupersetGroupForIds(dayId: Long, ids: List<Long>, group: Int?)
 }
 
 @Dao
