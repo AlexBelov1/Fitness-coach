@@ -120,7 +120,7 @@ private fun DayEditCard(vm: CoachViewModel, day: WorkoutDayEntity) {
             }
 
             // --- Список упражнений ---
-            exercises.forEachIndexed { idx, ex ->
+                        exercises.forEachIndexed { idx, ex ->
                 ExerciseEditRow(
                     ex = ex,
                     isFirst = idx == 0,
@@ -129,7 +129,8 @@ private fun DayEditCard(vm: CoachViewModel, day: WorkoutDayEntity) {
                     onMoveDown = { vm.moveExercise(day.id, ex, 1) },
                     onDelete = { vm.deleteExercise(ex.id) },
                     onSetsChange = { vm.updateExerciseSets(ex.id, it) },
-                    onRestChange = { vm.updateExerciseRest(ex.id, it) }
+                    onRestChange = { vm.updateExerciseRest(ex.id, it) },
+                    onRepsSchemeChange = { vm.setRepsPerSet(ex.id, it) }
                 )
             }
 
@@ -192,7 +193,8 @@ private fun ExerciseEditRow(
     onMoveDown: () -> Unit,
     onDelete: () -> Unit,
     onSetsChange: (Int) -> Unit,
-    onRestChange: (Int) -> Unit
+    onRestChange: (Int) -> Unit,
+    onRepsSchemeChange: (String?) -> Unit
 ) {
     var showSettings by remember { mutableStateOf(false) }
 
@@ -235,7 +237,7 @@ private fun ExerciseEditRow(
                 }
             }
 
-            if (showSettings) {
+                        if (showSettings) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     // Подходы
                     Text(
@@ -259,6 +261,15 @@ private fun ExerciseEditRow(
                         onValueChange = { onRestChange(it.toInt()) },
                         valueRange = 15f..300f,
                         steps = 18
+                    )
+
+                    // Схема повторов по подходам (пирамида)
+                    RepsSchemeEditor(
+                        exerciseId = ex.id,
+                        currentScheme = ex.repsPerSet,
+                        sets = ex.sets,
+                        repsLow = ex.repsLow,
+                        repsHigh = ex.repsHigh
                     )
                 }
             }
@@ -327,4 +338,81 @@ private fun AddExerciseDialog(
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Закрыть") } }
     )
+}
+@Composable
+private fun RepsSchemeEditor(
+    currentScheme: String?,
+    sets: Int,
+    repsLow: Int,
+    repsHigh: Int,
+    onSchemeChange: (String?) -> Unit
+) {
+    var schemeText by remember(currentScheme) {
+        mutableStateOf(currentScheme ?: "")
+    }
+    // ... остальное как было, но вместо onSchemeSave(exerciseId, scheme) → onSchemeChange(scheme)
+    var schemeText by remember(exerciseId, currentScheme) {
+        mutableStateOf(currentScheme ?: "")
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            "Пирамида (схема повторов)",
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.Medium
+        )
+        Text(
+            "Через запятую, по одному числу на подход. Например: 12,10,8,6. " +
+                "Оставь пустым — используется диапазон $repsLow–$repsHigh.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        OutlinedTextField(
+            value = schemeText,
+            onValueChange = { input ->
+                schemeText = input.filter { it.isDigit() || it == ',' || it == ' ' }
+            },
+            label = { Text("Например: 12,10,8,6") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth()
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            TextButton(
+                onClick = {
+                    // Классическая пирамида (убывающая)
+                    val base = repsHigh.coerceAtLeast(sets)
+                    val scheme = (0 until sets).map { i ->
+                        (base - i * 2).coerceAtLeast(1)
+                    }.joinToString(",")
+                    schemeText = scheme
+                    onSchemeSave(exerciseId, scheme)
+                }
+            ) { Text("↘ Пирамида", style = MaterialTheme.typography.labelSmall) }
+            TextButton(
+                onClick = {
+                    // Обратная пирамида (возрастающая)
+                    val base = repsLow.coerceAtLeast(1)
+                    val scheme = (0 until sets).map { i ->
+                        (base + i * 2)
+                    }.joinToString(",")
+                    schemeText = scheme
+                    onSchemeSave(exerciseId, scheme)
+                }
+            ) { Text("↗ Обратная", style = MaterialTheme.typography.labelSmall) }
+            TextButton(
+                onClick = {
+                    schemeText = ""
+                    onSchemeSave(exerciseId, null)
+                }
+            ) { Text("Сбросить", style = MaterialTheme.typography.labelSmall) }
+        }
+    }
+}
+
+// Локальный хук: у нас нет доступа к vm прямо в этой функции — сделаем через static-holder
+private var _schemeSaveCallback: ((Long, String?) -> Unit)? = null
+
+private fun onSchemeSave(exerciseId: Long, scheme: String?) {
+    _schemeSaveCallback?.invoke(exerciseId, scheme)
 }
