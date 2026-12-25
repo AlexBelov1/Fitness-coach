@@ -37,7 +37,12 @@ data class OffNutriments(
     @SerializedName("energy-kcal_100g") val energyKcal100g: Double?,
     @SerializedName("proteins_100g") val proteins100g: Double?,
     @SerializedName("fat_100g") val fat100g: Double?,
-    @SerializedName("carbohydrates_100g") val carbohydrates100g: Double?
+    @SerializedName("carbohydrates_100g") val carbohydrates100g: Double?,
+    // --- Микронутриенты ---
+    @SerializedName("fiber_100g") val fiber100g: Double?,
+    @SerializedName("salt_100g") val salt100g: Double?,
+    @SerializedName("sodium_100g") val sodium100g: Double?,
+    @SerializedName("sugars_100g") val sugars100g: Double?
 )
 
 data class OffSearchResponse(
