@@ -12,6 +12,7 @@ import com.example.coach.data.HealthConnectRepository
 import com.example.coach.data.db.AppDatabase
 import com.example.coach.data.db.CheckInEntity
 import com.example.coach.data.db.ExerciseEntity
+import com.example.coach.data.db.ExerciseSessionRecord
 import com.example.coach.data.db.FoodEntryEntity
 import com.example.coach.data.db.FoodProductEntity
 import com.example.coach.data.db.FoodTemplateEntity
@@ -200,7 +201,15 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
                 )
             )
             db.setLog().insertAll(setLogs.map { it.copy(entryId = entryId) })
-
+            // Автосинк в Health Connect (если включён)
+            val profileForSync = db.profile().get()
+            if (profileForSync?.autoSyncWorkoutsToHealthConnect == true) {
+                try {
+                    val startTime = entryDate  // см. ниже
+                    val endTime = System.currentTimeMillis()
+                    healthRepo.writeExerciseSession(startTime, endTime, dayName)
+                } catch (_: Exception) {}
+            }
             val newPRs = mutableListOf<Pair<String, Double>>()
             setLogs.groupBy { it.exerciseName }.forEach { (name, exSets) ->
                 val isTime = ExerciseLibrary.isTimeBased(name)
@@ -280,6 +289,11 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
                     isDeload = false
                 )
             )
+                        if (db.profile().get()?.autoSyncWorkoutsToHealthConnect == true) {
+                runCatching {
+                    healthRepo.writeExerciseSession(entryDate, System.currentTimeMillis(), dayName)
+                }
+            }
             runCatching { CoachWidget().updateAll(getApplication()) }
         }
     }
@@ -381,6 +395,8 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
                     note = note
                 )
             )
+            val entryDate = db.log().all().firstOrNull { it.id == entryId }?.date
+                ?: System.currentTimeMillis()
             db.setLog().insertAll(setLogs.map { it.copy(entryId = entryId) })
             runCatching { CoachWidget().updateAll(getApplication()) }
         }
@@ -1176,6 +1192,27 @@ object ProgramGenerator {
     fun removeFromSuperset(ex: ExerciseEntity) {
         viewModelScope.launch {
             db.exercise().updateSupersetGroup(ex.id, null)
+        }
+    }
+        /** Записывает последнюю тренировку в Health Connect вручную. */
+    suspend fun writeLastWorkoutToHealthConnect(): Boolean {
+        val lastLog = db.log().all().firstOrNull { it.completed } ?: return false
+        return try {
+            healthRepo.writeExerciseSession(
+                lastLog.date,
+                lastLog.date + 3600 * 1000L, // +1 час — приблизительно
+                lastLog.dayName
+            )
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    fun setAutoSyncWorkouts(enabled: Boolean) {
+        viewModelScope.launch {
+            val current = db.profile().get() ?: return@launch
+            db.profile().save(current.copy(autoSyncWorkoutsToHealthConnect = enabled))
         }
     }
 }
