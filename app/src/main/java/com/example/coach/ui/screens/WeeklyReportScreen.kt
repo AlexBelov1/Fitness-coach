@@ -19,6 +19,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -106,6 +107,21 @@ fun WeeklyReportScreen(vm: CoachViewModel, onBack: () -> Unit) {
         checkIns.filter { it.date >= weekStart }
     }
     val avgReadiness = checkInsThisWeek.takeIf { it.isNotEmpty() }?.map { it.readiness }?.average()
+ // --- Сравнение с прошлой неделей ---
+        val prevWeekStart = weekStart - 7L * 24 * 3600 * 1000
+        val prevWeekEnd = weekStart
+        val prevLogs = logs.filter { it.date in prevWeekStart until prevWeekEnd && it.completed }
+        val prevLogIds = prevLogs.map { it.id }.toSet()
+        val prevSets = setLogs.filter { it.entryId in prevLogIds }
+
+        val prevVolume = prevLogs.sumOf { it.volume }
+        val prevAvgRpe = prevLogs.map { it.rpe }.takeIf { it.isNotEmpty() }?.average()
+        val prevWorkouts = prevLogs.size
+        val prevWeights = weights.filter { it.date in prevWeekStart until prevWeekEnd }
+            .sortedBy { it.date }
+        val prevWeightChange = if (prevWeights.size >= 2) {
+            prevWeights.last().weightKg - prevWeights.first().weightKg
+        } else null
 
     // --- Life Score ---
     val lifeScore = remember(p, allFoodEntries, allWaterLogs, logs, checkIns, weights) {
@@ -198,22 +214,7 @@ fun WeeklyReportScreen(vm: CoachViewModel, onBack: () -> Unit) {
                 }
             }
         }
-        // --- Сравнение с прошлой неделей ---
-        val prevWeekStart = weekStart - 7L * 24 * 3600 * 1000
-        val prevWeekEnd = weekStart
-        val prevLogs = logs.filter { it.date in prevWeekStart until prevWeekEnd && it.completed }
-        val prevLogIds = prevLogs.map { it.id }.toSet()
-        val prevSets = setLogs.filter { it.entryId in prevLogIds }
-
-        val prevVolume = prevLogs.sumOf { it.volume }
-        val prevAvgRpe = prevLogs.map { it.rpe }.takeIf { it.isNotEmpty() }?.average()
-        val prevWorkouts = prevLogs.size
-        val prevWeights = weights.filter { it.date in prevWeekStart until prevWeekEnd }
-            .sortedBy { it.date }
-        val prevWeightChange = if (prevWeights.size >= 2) {
-            prevWeights.last().weightKg - prevWeights.first().weightKg
-        } else null
-
+       
         if (prevLogs.isNotEmpty() || logsThisWeek.isNotEmpty()) {
             Text("📊 Эта неделя vs прошлая", style = MaterialTheme.typography.titleMedium)
             Card(Modifier.fillMaxWidth()) {
