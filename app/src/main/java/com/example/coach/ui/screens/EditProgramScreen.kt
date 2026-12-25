@@ -48,6 +48,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.coach.data.db.ExerciseEntity
 import com.example.coach.data.db.WorkoutDayEntity
 import com.example.coach.ui.CoachViewModel
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.AlertDialog
+import com.example.coach.data.ExerciseLibrary
+import com.example.coach.data.db.ExerciseEntity
 
 @Composable
 fun EditProgramScreen(
@@ -97,7 +102,7 @@ fun EditProgramScreen(
 private fun DayEditCard(vm: CoachViewModel, day: WorkoutDayEntity) {
     val exercises by vm.exercisesFor(day.id)
         .collectAsStateWithLifecycle(initialValue = emptyList())
-
+    var showSupersetDialog by remember { mutableStateOf(false) }
     var showAddDialog by remember { mutableStateOf(false) }
     var showRenameDialog by remember { mutableStateOf(false) }
 
@@ -114,7 +119,10 @@ private fun DayEditCard(vm: CoachViewModel, day: WorkoutDayEntity) {
                 IconButton(onClick = { showRenameDialog = true }) {
                     Icon(Icons.Default.Edit, contentDescription = "Переименовать")
                 }
-                IconButton(onClick = { showAddDialog = true }) {
+                IconButton(onClick = { showAddDialog = true })
+                IconButton(onClick = { showSupersetDialog = true }) {
+                    Icon(Icons.Default.Link, contentDescription = "Суперсеты")
+                }{
                     Icon(Icons.Default.Add, contentDescription = "Добавить упражнение")
                 }
             }
@@ -182,6 +190,16 @@ private fun DayEditCard(vm: CoachViewModel, day: WorkoutDayEntity) {
             }
         )
     }
+        if (showSupersetDialog) {
+        SupersetDialog(
+            exercises = exercises,
+            onDismiss = { showSupersetDialog = false },
+            onToggle = { ex1, ex2 ->
+                vm.toggleSuperset(ex1, ex2)
+                showSupersetDialog = false
+            }
+        )
+    }
 }
 
 @Composable
@@ -218,7 +236,7 @@ private fun ExerciseEditRow(
                     color = MaterialTheme.colorScheme.primary
                 )
             }
-            Row(
+                        Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
@@ -236,7 +254,6 @@ private fun ExerciseEditRow(
                     Icon(Icons.Default.Delete, contentDescription = "Удалить")
                 }
             }
-
                                    if (showSettings) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
@@ -398,4 +415,74 @@ private fun RepsSchemeEditor(
             ) { Text("Сбросить", style = MaterialTheme.typography.labelSmall) }
         }
     }
+}
+@Composable
+private fun SupersetDialog(
+    exercises: List<ExerciseEntity>,
+    onDismiss: () -> Unit,
+    onToggle: (ExerciseEntity, ExerciseEntity) -> Unit
+) {
+    var selected by remember { mutableStateOf<Set<Long>>(emptySet()) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Суперсет") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "Выбери два упражнения, чтобы объединить их в суперсет (или разъединить, если уже в одном).",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                exercises.forEach { ex ->
+                    val isSelected = ex.id in selected
+                    val isInSuperset = ex.supersetGroup != null
+                    Card(
+                        onClick = {
+                            selected = if (isSelected) selected - ex.id else selected + ex.id
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            Modifier.padding(8.dp).fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(
+                                checked = isSelected,
+                                onCheckedChange = {
+                                    selected = if (it) selected + ex.id else selected - ex.id
+                                }
+                            )
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    ExerciseLibrary.info(ex.name)?.nameRu ?: ex.name,
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                                if (isInSuperset) {
+                                    Text(
+                                        "🔗 уже в суперсете",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.tertiary
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val selectedExs = exercises.filter { it.id in selected }
+                    if (selectedExs.size == 2) {
+                        onToggle(selectedExs[0], selectedExs[1])
+                    }
+                },
+                enabled = selected.size == 2
+            ) { Text("Объединить / Разъединить") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Отмена") }
+        }
+    )
 }
