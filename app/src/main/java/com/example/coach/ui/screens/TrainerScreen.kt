@@ -1,6 +1,8 @@
 package com.example.coach.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -268,16 +270,31 @@ fun TrainerScreen(vm: CoachViewModel, profile: ProfileEntity) {
                 }
             }
 
-            exercises.forEach { ex ->
+                       exercises.forEachIndexed { index, ex ->
+                val nextEx = exercises.getOrNull(index + 1)
+                val isInSuperset = ex.supersetGroup != null
+                val isLastInSuperset = isInSuperset && (
+                    nextEx == null || nextEx.supersetGroup != ex.supersetGroup
+                )
+                val prevEx = exercises.getOrNull(index - 1)
+                val isFirstInSuperset = isInSuperset && (
+                    prevEx == null || prevEx.supersetGroup != ex.supersetGroup
+                )
+
                 ExerciseCard(
                     ex = ex,
                     onStartTimer = {
-                        RestTimerService.start(context, ex.restSec)
-                        remaining = ex.restSec
-                        total = ex.restSec
+                        // Если это НЕ последнее упражнение в суперсете — не запускаем таймер
+                        if (!isInSuperset || isLastInSuperset) {
+                            RestTimerService.start(context, ex.restSec)
+                            remaining = ex.restSec
+                            total = ex.restSec
+                        }
                     },
                     onOpenDetail = { detailExercise = ex },
-                    onSwap = { swapTarget = ex }
+                    onSwap = { swapTarget = ex },
+                    isInSuperset = isInSuperset,
+                    isLastInSuperset = isLastInSuperset
                 )
             }
 
@@ -386,17 +403,50 @@ fun ExerciseCard(
     ex: ExerciseEntity,
     onStartTimer: () -> Unit,
     onOpenDetail: () -> Unit,
-    onSwap: () -> Unit
+    onSwap: () -> Unit,
+    isInSuperset: Boolean = false,
+    isLastInSuperset: Boolean = true
 ) {
     var showInfo by remember { mutableStateOf(false) }
     val info = remember(ex.name) { ExerciseLibrary.info(ex.name) }
 
-    Card(Modifier.fillMaxWidth().clickable { onOpenDetail() }) {
+        Card(
+        Modifier
+            .fillMaxWidth()
+            .clickable { onOpenDetail() }
+            .then(
+                if (isInSuperset) Modifier.border(
+                    width = 2.dp,
+                    color = MaterialTheme.colorScheme.tertiary,
+                    shape = RoundedCornerShape(12.dp)
+                ) else Modifier
+            )
+    ) {
         Column(
             Modifier.padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            if (isInSuperset) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        "🔗 СУПЕРСЕТ",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.tertiary
+                    )
+                    if (!isLastInSuperset) {
+                        Text(
+                            "без отдыха →",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically)  {
                 ExerciseImage(exerciseName = ex.name, size = 64)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
@@ -588,6 +638,13 @@ fun LogDialog(
                             Modifier.padding(10.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
+                                                        if (state.ex.supersetGroup != null) {
+                                Text(
+                                    "🔗 В суперсете",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.tertiary
+                                )
+                            }
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Checkbox(
                                     checked = state.done.value,
