@@ -59,12 +59,12 @@ data class ProfileEntity(
     val smartMissedEnabled: Boolean = true,
     val smartStagnationEnabled: Boolean = true,
     val smartGoalEnabled: Boolean = true,
-    val useRir: Boolean = false,   // ← НОВОЕ: использовать RIR вместо RPE
-    val weekStartsMonday: Boolean = true,   // ← НОВОЕ: true = Пн, false = Вс
-    val autoSyncWorkoutsToHealthConnect: Boolean = false,  // ← НОВОЕ
+    val useRir: Boolean = false,
+    val weekStartsMonday: Boolean = true,
     val selectedDiet: String = "BALANCED",
     val fastingStartHour: Int = 12,
-    val fastingEndHour: Int = 20
+    val fastingEndHour: Int = 20,
+    val autoSyncWorkoutsToHealthConnect: Boolean = false
 )
 
 @Entity(tableName = "program")
@@ -86,6 +86,7 @@ data class WorkoutDayEntity(
     val orderIndex: Int
 )
 
+// ⚠️ ВАЖНО: только ОДИН ExerciseEntity — с полями isUnilateral, repsPerSet, supersetGroup
 @Entity(tableName = "exercise")
 data class ExerciseEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -98,7 +99,9 @@ data class ExerciseEntity(
     val isCompound: Boolean,
     val orderIndex: Int,
     val currentWeightKg: Double,
-    val isUnilateral: Boolean = false  // ← НОВОЕ: одностороннее упражнение
+    val isUnilateral: Boolean = false,
+    val repsPerSet: String? = null,
+    val supersetGroup: Int? = null
 )
 
 @Entity(tableName = "log_entry")
@@ -122,9 +125,9 @@ data class SetLogEntity(
     val reps: Int,
     val weightKg: Double,
     val rpe: Int,
-    val repsLeft: Int? = null,   // ← НОВОЕ: повторы левой стороны (если unilateral)
-    val repsRight: Int? = null,  // ← НОВОЕ: повторы правой стороны
-    val failed: Boolean = false  // ← НОВОЕ: не дотянул до цели
+    val repsLeft: Int? = null,
+    val repsRight: Int? = null,
+    val failed: Boolean = false
 )
 
 @Entity(tableName = "weight_log")
@@ -170,9 +173,9 @@ data class FoodProductEntity(
     val servingSizeG: Double? = null,
     val isUserCreated: Boolean = false,
     val isFavorite: Boolean = false,
-    val fiberPer100g: Double = 0.0,   // ← НОВОЕ
-    val saltPer100g: Double = 0.0,    // ← НОВОЕ
-    val sugarPer100g: Double = 0.0    // ← НОВОЕ
+    val fiberPer100g: Double = 0.0,
+    val saltPer100g: Double = 0.0,
+    val sugarPer100g: Double = 0.0
 )
 
 @Entity(tableName = "food_entry")
@@ -187,10 +190,11 @@ data class FoodEntryEntity(
     val fats: Double,
     val carbs: Double,
     val barcode: String? = null,
-    val fiber: Double = 0.0,   // ← НОВОЕ: клетчатка, г
-    val salt: Double = 0.0,    // ← НОВОЕ: соль, г
-    val sugar: Double = 0.0    // ← НОВОЕ: сахар, г
+    val fiber: Double = 0.0,
+    val salt: Double = 0.0,
+    val sugar: Double = 0.0
 )
+
 @Entity(tableName = "check_in")
 data class CheckInEntity(
     @PrimaryKey val date: Long,
@@ -201,11 +205,13 @@ data class CheckInEntity(
     val stress: Int,
     val readiness: Int
 )
+
 @Entity(tableName = "water_log")
 data class WaterLogEntity(
     @PrimaryKey val date: Long,
     val totalMl: Int
 )
+
 @Entity(tableName = "food_template")
 data class FoodTemplateEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -213,47 +219,16 @@ data class FoodTemplateEntity(
     val mealType: String,
     val itemsJson: String
 )
+
 @Entity(tableName = "goal")
 data class GoalEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val type: String,                // STRENGTH / WEIGHT / MEASURE / HABIT
-    val title: String,               // отображаемое название
-    val exerciseName: String? = null, // для STRENGTH
-    val measureField: String? = null, // для MEASURE: waist, chest, hip, arm, thigh
-    val targetValue: Double,         // целевое значение
-    val targetDate: Long? = null,    // опциональный дедлайн
+    val type: String,
+    val title: String,
+    val exerciseName: String? = null,
+    val measureField: String? = null,
+    val targetValue: Double,
+    val targetDate: Long? = null,
     val createdAt: Long = System.currentTimeMillis(),
     val isArchived: Boolean = false
-)
-@Entity(tableName = "exercise")
-data class ExerciseEntity(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val dayId: Long,
-    val name: String,
-    val sets: Int,
-    val repsLow: Int,
-    val repsHigh: Int,
-    val restSec: Int,
-    val isCompound: Boolean,
-    val orderIndex: Int,
-    val currentWeightKg: Double,
-    val isUnilateral: Boolean = false,
-    val repsPerSet: String? = null   // ← НОВОЕ: "12,10,8,6" через запятую; null = использовать repsLow..repsHigh
-)
-
-@Entity(tableName = "exercise")
-data class ExerciseEntity(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val dayId: Long,
-    val name: String,
-    val sets: Int,
-    val repsLow: Int,
-    val repsHigh: Int,
-    val restSec: Int,
-    val isCompound: Boolean,
-    val orderIndex: Int,
-    val currentWeightKg: Double,
-    val isUnilateral: Boolean = false,
-    val repsPerSet: String? = null,
-    val supersetGroup: Int? = null  // ← НОВОЕ: номер группы суперсета (одинаковый у двух упражнений)
 )
