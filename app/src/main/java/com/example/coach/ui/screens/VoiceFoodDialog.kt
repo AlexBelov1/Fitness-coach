@@ -82,7 +82,7 @@ fun VoiceFoodDialog(
                 val localProducts = vm.searchFoodProducts(name)
                 val product = localProducts.firstOrNull()
 
-                if (product != null) {
+                                if (product != null) {
                     val factor = grams / 100.0
                     val entry = FoodEntryEntity(
                         date = System.currentTimeMillis(),
@@ -93,7 +93,10 @@ fun VoiceFoodDialog(
                         proteins = product.proteinsPer100g * factor,
                         fats = product.fatsPer100g * factor,
                         carbs = product.carbsPer100g * factor,
-                        barcode = product.barcode
+                        barcode = product.barcode,
+                        fiber = product.fiberPer100g * factor,
+                        salt = product.saltPer100g * factor,
+                        sugar = product.sugarPer100g * factor
                     )
                     parsing = false
                     onResult(entry)
