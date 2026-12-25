@@ -10,6 +10,7 @@ import androidx.health.connect.client.records.WeightRecord
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import androidx.health.connect.client.units.Mass
+import androidx.health.connect.client.records.ExerciseSessionRecord
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
@@ -42,7 +43,8 @@ class HealthConnectRepository(private val context: Context) {
                 HealthPermission.getReadPermission(WeightRecord::class),
                 HealthPermission.getWritePermission(WeightRecord::class),
                 HealthPermission.getReadPermission(StepsRecord::class),
-                HealthPermission.getReadPermission(SleepSessionRecord::class)
+                HealthPermission.getReadPermission(SleepSessionRecord::class),
+                HealthPermission.getWritePermission(ExerciseSessionRecord::class)  // ← НОВОЕ
             )
         } catch (e: Exception) {
             Log.e(TAG, "getRequiredPermissions failed", e)
@@ -132,6 +134,38 @@ class HealthConnectRepository(private val context: Context) {
             client.insertRecords(listOf(record))
         } catch (e: Exception) {
             Log.e(TAG, "writeWeight failed", e)
+        }
+    }
+        /**
+     * Записывает силовую тренировку в Health Connect.
+     * @param startTime — время начала тренировки (мс)
+     * @param endTime — время окончания (мс)
+     * @param title — название (например, "Всё тело A")
+     */
+    suspend fun writeExerciseSession(startTime: Long, endTime: Long, title: String) {
+        val client = getClientOrNull() ?: return
+        try {
+            val startZdt = java.time.ZonedDateTime.ofInstant(
+                java.time.Instant.ofEpochMilli(startTime),
+                java.time.ZoneId.systemDefault()
+            )
+            val endZdt = java.time.ZonedDateTime.ofInstant(
+                java.time.Instant.ofEpochMilli(endTime),
+                java.time.ZoneId.systemDefault()
+            )
+
+            val record = ExerciseSessionRecord(
+                metadata = androidx.health.connect.client.records.metadata.Metadata.manualEntry(),
+                startTime = startZdt.toInstant(),
+                startZoneOffset = startZdt.offset,
+                endTime = endZdt.toInstant(),
+                endZoneOffset = endZdt.offset,
+                exerciseType = ExerciseSessionRecord.EXERCISE_TYPE_STRENGTH_TRAINING,
+                title = title
+            )
+            client.insertRecords(listOf(record))
+        } catch (e: Exception) {
+            Log.e(TAG, "writeExerciseSession failed", e)
         }
     }
 }
