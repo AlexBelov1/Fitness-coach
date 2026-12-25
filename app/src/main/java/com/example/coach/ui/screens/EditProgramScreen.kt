@@ -237,9 +237,8 @@ private fun ExerciseEditRow(
                 }
             }
 
-                        if (showSettings) {
+                                   if (showSettings) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    // Подходы
                     Text(
                         "Подходов: ${ex.sets}",
                         style = MaterialTheme.typography.bodySmall
@@ -251,7 +250,6 @@ private fun ExerciseEditRow(
                         steps = 6
                     )
 
-                    // Отдых
                     Text(
                         "Отдых: ${ex.restSec} сек",
                         style = MaterialTheme.typography.bodySmall
@@ -263,17 +261,15 @@ private fun ExerciseEditRow(
                         steps = 18
                     )
 
-                    // Схема повторов по подходам (пирамида)
                     RepsSchemeEditor(
-                        exerciseId = ex.id,
                         currentScheme = ex.repsPerSet,
                         sets = ex.sets,
                         repsLow = ex.repsLow,
-                        repsHigh = ex.repsHigh
+                        repsHigh = ex.repsHigh,
+                        onSchemeChange = onRepsSchemeChange
                     )
                 }
             }
-        }
     }
 }
 
@@ -350,10 +346,6 @@ private fun RepsSchemeEditor(
     var schemeText by remember(currentScheme) {
         mutableStateOf(currentScheme ?: "")
     }
-    // ... остальное как было, но вместо onSchemeSave(exerciseId, scheme) → onSchemeChange(scheme)
-    var schemeText by remember(exerciseId, currentScheme) {
-        mutableStateOf(currentScheme ?: "")
-    }
 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
@@ -380,39 +372,30 @@ private fun RepsSchemeEditor(
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             TextButton(
                 onClick = {
-                    // Классическая пирамида (убывающая)
                     val base = repsHigh.coerceAtLeast(sets)
                     val scheme = (0 until sets).map { i ->
                         (base - i * 2).coerceAtLeast(1)
                     }.joinToString(",")
                     schemeText = scheme
-                    onSchemeSave(exerciseId, scheme)
+                    onSchemeChange(scheme)
                 }
             ) { Text("↘ Пирамида", style = MaterialTheme.typography.labelSmall) }
             TextButton(
                 onClick = {
-                    // Обратная пирамида (возрастающая)
                     val base = repsLow.coerceAtLeast(1)
                     val scheme = (0 until sets).map { i ->
                         (base + i * 2)
                     }.joinToString(",")
                     schemeText = scheme
-                    onSchemeSave(exerciseId, scheme)
+                    onSchemeChange(scheme)
                 }
             ) { Text("↗ Обратная", style = MaterialTheme.typography.labelSmall) }
             TextButton(
                 onClick = {
                     schemeText = ""
-                    onSchemeSave(exerciseId, null)
+                    onSchemeChange(null)
                 }
             ) { Text("Сбросить", style = MaterialTheme.typography.labelSmall) }
         }
     }
-}
-
-// Локальный хук: у нас нет доступа к vm прямо в этой функции — сделаем через static-holder
-private var _schemeSaveCallback: ((Long, String?) -> Unit)? = null
-
-private fun onSchemeSave(exerciseId: Long, scheme: String?) {
-    _schemeSaveCallback?.invoke(exerciseId, scheme)
 }
