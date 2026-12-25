@@ -213,7 +213,7 @@ fun HeatmapScreen(vm: CoachViewModel, onBack: () -> Unit) {
                             val volume = volumeByDay[dateMs] ?: 0.0
                             val color = if (isFuture) Color.Transparent
                             else if (volume == 0.0) MaterialTheme.colorScheme.surfaceVariant
-                            else heatColor(volume / maxVolume)
+                            else heatColor((volume / maxVolume).toFloat())
 
                             Box(
                                 Modifier
