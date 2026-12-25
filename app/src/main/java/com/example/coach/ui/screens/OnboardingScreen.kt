@@ -57,10 +57,7 @@ fun OnboardingScreen(
     var heightError by remember { mutableStateOf(false) }
 
     Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(20.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text(
@@ -69,7 +66,7 @@ fun OnboardingScreen(
             fontWeight = FontWeight.Bold
         )
         Text(
-            if (editMode) "Измени параметры и сохрани. Программа будет перегенерирована."
+            if (editMode) "Измени параметры и сохрани."
             else "Заполни параметры — и программа будет под тебя.",
             style = MaterialTheme.typography.bodyMedium
         )
@@ -182,7 +179,7 @@ fun OnboardingScreen(
         EquipmentRow("Брусья", p.hasDipBar, "dipBar") { p = p.copy(hasDipBar = it) }
 
         Text("Тренажёры и блоки", fontWeight = FontWeight.SemiBold)
-        EquipmentRow("Блочный тренажёр (кроссовер)", p.hasCableMachine, "cableMachine") { p = p.copy(hasCableMachine = it) }
+        EquipmentRow("Блочный тренажёр", p.hasCableMachine, "cableMachine") { p = p.copy(hasCableMachine = it) }
         EquipmentRow("Тяга верхнего блока", p.hasLatPulldown, "latPulldown") { p = p.copy(hasLatPulldown = it) }
         EquipmentRow("Жим ногами", p.hasLegPress, "legPress") { p = p.copy(hasLegPress = it) }
         EquipmentRow("Машина Смита", p.hasSmithMachine, "smithMachine") { p = p.copy(hasSmithMachine = it) }
@@ -201,10 +198,10 @@ fun OnboardingScreen(
 
         Text("Травмы и ограничения", fontWeight = FontWeight.Medium)
         Text("Отметь проблемные зоны — упражнения с нагрузкой на них будут заменены.", style = MaterialTheme.typography.bodySmall)
-        EquipmentRow("Колено", p.injuryKnee, null) { p = p.copy(injuryKnee = it) }
-        EquipmentRow("Плечо", p.injuryShoulder, null) { p = p.copy(injuryShoulder = it) }
-        EquipmentRow("Поясница", p.injuryBack, null) { p = p.copy(injuryBack = it) }
-        EquipmentRow("Локоть", p.injuryElbow, null) { p = p.copy(injuryElbow = it) }
+        EquipmentRow("Колено", p.injuryKnee, "injury_knee") { p = p.copy(injuryKnee = it) }
+        EquipmentRow("Плечо", p.injuryShoulder, "injury_shoulder") { p = p.copy(injuryShoulder = it) }
+        EquipmentRow("Поясница", p.injuryBack, "injury_back") { p = p.copy(injuryBack = it) }
+        EquipmentRow("Локоть", p.injuryElbow, "injury_elbow") { p = p.copy(injuryElbow = it) }
 
         Text("Напоминание о тренировке: ${p.reminderHour}:00")
         Slider(p.reminderHour.toFloat(), { p = p.copy(reminderHour = it.toInt()) }, valueRange = 5f..23f, steps = 17)
@@ -249,10 +246,7 @@ fun EquipmentRow(
     onChange: (Boolean) -> Unit
 ) {
     Row(
-        Modifier
-            .fillMaxWidth()
-            .height(44.dp)
-            .padding(vertical = 2.dp),
+        Modifier.fillMaxWidth().height(44.dp).padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (flagName != null) {
