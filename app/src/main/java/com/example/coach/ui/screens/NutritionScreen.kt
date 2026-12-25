@@ -106,6 +106,9 @@ fun NutritionScreen(vm: CoachViewModel, profile: ProfileEntity) {
     val totalProt = foodEntries.sumOf { it.proteins }
     val totalFat = foodEntries.sumOf { it.fats }
     val totalCarb = foodEntries.sumOf { it.carbs }
+    val totalFiber = foodEntries.sumOf { it.fiber }
+    val totalSalt = foodEntries.sumOf { it.salt }
+    val totalSugar = foodEntries.sumOf { it.sugar }
 
     val waterToday = waterLog?.totalMl ?: 0
     val waterGoal = p.waterGoalMl
@@ -186,7 +189,7 @@ fun NutritionScreen(vm: CoachViewModel, profile: ProfileEntity) {
             }
         }
 
-        // --- СВОДКА ---
+                // --- СВОДКА ---
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Съедено за день", fontWeight = FontWeight.Medium)
@@ -197,6 +200,42 @@ fun NutritionScreen(vm: CoachViewModel, profile: ProfileEntity) {
             }
         }
 
+        // --- МИКРОНУТРИЕНТЫ ---
+        if (totalFiber > 0 || totalSalt > 0 || totalSugar > 0) {
+            Card(Modifier.fillMaxWidth()) {
+                Column(
+                    Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("Микронутриенты", fontWeight = FontWeight.Medium)
+                    MicronutrientBar(
+                        label = "Клетчатка",
+                        current = totalFiber,
+                        target = 25.0,
+                        unit = "г",
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    MicronutrientBar(
+                        label = "Соль",
+                        current = totalSalt,
+                        target = 5.0,
+                        unit = "г",
+                        color = if (totalSalt > 5.0) MaterialTheme.colorScheme.error
+                        else MaterialTheme.colorScheme.tertiary,
+                        isLimit = true
+                    )
+                    MicronutrientBar(
+                        label = "Сахар",
+                        current = totalSugar,
+                        target = 50.0,
+                        unit = "г",
+                        color = if (totalSugar > 50.0) MaterialTheme.colorScheme.error
+                        else MaterialTheme.colorScheme.secondary,
+                        isLimit = true
+                    )
+                }
+            }
+        }
         // --- ПРИЁМЫ ПИЩИ ---
         val mealTypes = listOf(
             "breakfast" to "Завтрак",
@@ -850,4 +889,39 @@ fun ManualFoodDialog(
         },
         dismissButton = { TextButton(onDismiss) { Text("Отмена") } }
     )
+}
+@Composable
+private fun MicronutrientBar(
+    label: String,
+    current: Double,
+    target: Double,
+    unit: String,
+    color: androidx.compose.ui.graphics.Color,
+    isLimit: Boolean = false
+) {
+    val fraction = (current / target).toFloat().coerceIn(0f, 1.5f)
+    val displayFraction = fraction.coerceIn(0f, 1f)
+    val exceeded = isLimit && current > target
+
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(label, style = MaterialTheme.typography.bodySmall)
+            Text(
+                "${current.roundToInt()} / ${target.roundToInt()} $unit" +
+                    if (exceeded) " ⚠️" else "",
+                style = MaterialTheme.typography.bodySmall,
+                color = if (exceeded) MaterialTheme.colorScheme.error
+                else MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = if (exceeded) FontWeight.Bold else FontWeight.Normal
+            )
+        }
+        LinearProgressIndicator(
+            progress = { displayFraction },
+            modifier = Modifier.fillMaxWidth().height(6.dp),
+            color = color
+        )
+    }
 }
