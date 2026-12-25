@@ -1,5 +1,7 @@
 package com.example.coach.ui.screens
 
+import android.content.Intent
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,36 +15,33 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import android.content.Intent
-import android.widget.Toast
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.core.content.FileProvider
-import com.example.coach.util.ReportGenerator
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.coach.data.ExerciseLibrary
 import com.example.coach.domain.CoachAdvisor
 import com.example.coach.domain.OneRepMax
 import com.example.coach.ui.CoachViewModel
+import com.example.coach.ui.Trend
 import com.example.coach.ui.components.MuscleMap
-import com.example.coach.ui.screens.PhotoCompareScreen
+import com.example.coach.util.ReportGenerator
 import com.example.coach.util.ShareUtils
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -60,13 +59,16 @@ fun ProfileScreen(vm: CoachViewModel) {
     val allWaterLogs by vm.allWaterLogs.collectAsStateWithLifecycle()
     val goals by vm.goals.collectAsStateWithLifecycle()
 
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
     val p = profile ?: return
     val dateFmt = remember { SimpleDateFormat("dd.MM.yy", Locale.getDefault()) }
-    val context = androidx.compose.ui.platform.LocalContext.current
+
     var showEditQuestionnaire by remember { mutableStateOf(false) }
-    var showPhotoCompare by remember { mutableStateOf(false) }
     var showWeeklyReport by remember { mutableStateOf(false) }
-    var selectedLift by remember { mutableStateOf("Приседания со штангой") }
+    var showPhotoCompare by remember { mutableStateOf(false) }
+    var selectedLift by remember { mutableStateOf("Barbell Back Squat") }
 
     if (showEditQuestionnaire) {
         OnboardingScreen(
@@ -83,6 +85,7 @@ fun ProfileScreen(vm: CoachViewModel) {
         PhotoCompareScreen(vm = vm, onBack = { showPhotoCompare = false })
         return
     }
+
     val prs = remember(setLogs) {
         val result = mutableMapOf<String, Double>()
         setLogs.groupBy { it.exerciseName }.forEach { (name, sets) ->
@@ -95,8 +98,6 @@ fun ProfileScreen(vm: CoachViewModel) {
     }
 
     val firstWeight = weights.firstOrNull()?.weightKg
-
-    // --- Рекомендации коуча ---
     val advice = remember(logs, checkIns, allFoodEntries, allWaterLogs, weights, profile) {
         vm.getCoachAdvice()
     }
@@ -108,7 +109,8 @@ fun ProfileScreen(vm: CoachViewModel) {
         Text("Профиль", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
 
         Button({ showWeeklyReport = true }, Modifier.fillMaxWidth()) { Text("📊 Недельный отчёт") }
-            OutlinedButton(
+        Button({ showPhotoCompare = true }, Modifier.fillMaxWidth()) { Text("📸 Сравнить фото") }
+        Button(
             onClick = {
                 val text = ShareUtils.buildProgressShareText(
                     profile = p,
@@ -120,9 +122,6 @@ fun ProfileScreen(vm: CoachViewModel) {
             },
             modifier = Modifier.fillMaxWidth()
         ) { Text("📤 Поделиться прогрессом") }
-        Button({ showPhotoCompare = true }, Modifier.fillMaxWidth()) { Text("📸 Сравнить фото") }
-        val context = LocalContext.current
-        val scope = rememberCoroutineScope()
         Button(
             onClick = {
                 scope.launch {
@@ -154,22 +153,18 @@ fun ProfileScreen(vm: CoachViewModel) {
                             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                         }
 
-                        context.startActivity(
-                            Intent.createChooser(intent, "Поделиться отчётом")
-                        )
+                        context.startActivity(Intent.createChooser(intent, "Поделиться отчётом"))
                     } catch (e: Exception) {
-                        Toast.makeText(
-                            context,
-                            "Ошибка: ${e.message}",
-                            Toast.LENGTH_LONG
-                        ).show()
+                        Toast.makeText(context, "Ошибка: ${e.message}", Toast.LENGTH_LONG).show()
                     }
                 }
             },
             modifier = Modifier.fillMaxWidth()
         ) { Text("📄 Скачать PDF-отчёт") }
+        Button({ showEditQuestionnaire = true }, Modifier.fillMaxWidth()) {
+            Text("📝 Редактировать анкету")
+        }
 
-        Button({ showEditQuestionnaire = true }, Modifier.fillMaxWidth()) { Text("📝 Редактировать анкету") }
         // --- Рекомендации коуча ---
         if (advice.isNotEmpty()) {
             Card(Modifier.fillMaxWidth()) {
@@ -236,42 +231,33 @@ fun ProfileScreen(vm: CoachViewModel) {
         val forecast = remember(weights) { vm.weightForecast() }
         if (forecast != null) {
             Card(Modifier.fillMaxWidth()) {
-                Column(
-                    Modifier.padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("📈 Прогноз веса", fontWeight = FontWeight.Medium)
-                    Text(
-                        "Текущий: ${"%.1f".format(forecast.currentKg)} кг",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
+                    Text("Текущий: ${"%.1f".format(forecast.currentKg)} кг",
+                        style = MaterialTheme.typography.bodyMedium)
                     when (forecast.trend) {
-                        com.example.coach.ui.Trend.FLAT -> Text(
+                        Trend.FLAT -> Text(
                             "Вес стабилен (±${"%.1f".format(kotlin.math.abs(forecast.kgPerWeek))} кг/нед)",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        com.example.coach.ui.Trend.UP -> Text(
+                        Trend.UP -> Text(
                             "Тренд: +${"%.1f".format(forecast.kgPerWeek)} кг/неделю",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.primary
                         )
-                        com.example.coach.ui.Trend.DOWN -> Text(
+                        Trend.DOWN -> Text(
                             "Тренд: ${"%.1f".format(forecast.kgPerWeek)} кг/неделю",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.error
                         )
                     }
-                    Text(
-                        "Через 4 недели: ${"%.1f".format(forecast.forecast4Weeks)} кг",
+                    Text("Через 4 недели: ${"%.1f".format(forecast.forecast4Weeks)} кг",
                         style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium
-                    )
-                    Text(
-                        "На основе ${forecast.basedOnDays} дн. наблюдений",
+                        fontWeight = FontWeight.Medium)
+                    Text("На основе ${forecast.basedOnDays} дн. наблюдений",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -287,8 +273,8 @@ fun ProfileScreen(vm: CoachViewModel) {
 
             val keyLifts = remember(setLogs) {
                 val candidates = listOf(
-                    "Приседания со штангой", "Жим лёжа", "Становая тяга",
-                    "Румынская тяга", "Жим стоя", "Тяга штанги в наклоне"
+                    "Barbell Back Squat", "Barbell Bench Press", "Barbell Deadlift",
+                    "Barbell Romanian Deadlift", "Barbell Overhead Press", "Barbell Bent Over Row"
                 )
                 candidates.filter { name -> setLogs.any { it.exerciseName == name } }
             }
@@ -301,12 +287,15 @@ fun ProfileScreen(vm: CoachViewModel) {
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     keyLifts.take(3).forEach { name ->
+                        val displayName = ExerciseLibrary.info(name)?.nameRu ?: name
                         FilterChip(
                             selected = selectedLift == name,
                             onClick = { selectedLift = name },
                             label = {
                                 Text(
-                                    name.take(12).let { if (name.length > 12) "$it…" else it },
+                                    displayName.take(14).let {
+                                        if (displayName.length > 14) "$it…" else it
+                                    },
                                     style = MaterialTheme.typography.labelSmall
                                 )
                             }
@@ -339,7 +328,8 @@ fun ProfileScreen(vm: CoachViewModel) {
                     val delta = lastRm - firstRm
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("Текущий 1RM: ${"%.1f".format(lastRm)} кг", fontWeight = FontWeight.Medium)
+                            Text("Текущий 1RM: ${"%.1f".format(lastRm)} кг",
+                                fontWeight = FontWeight.Medium)
                             if (rmPoints.size > 1 && kotlin.math.abs(delta) > 0.1) {
                                 Text(
                                     "Прогресс: ${"%+.1f".format(delta)} кг (${"%+.1f".format(delta / firstRm * 100)}%)",
@@ -348,11 +338,9 @@ fun ProfileScreen(vm: CoachViewModel) {
                                     else MaterialTheme.colorScheme.error
                                 )
                             }
-                            Text(
-                                "Замеров: ${rmPoints.size}",
+                            Text("Замеров: ${rmPoints.size}",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 } else {
@@ -362,7 +350,7 @@ fun ProfileScreen(vm: CoachViewModel) {
             }
         }
 
-               // --- Прогресс по мышечным группам ---
+        // --- Прогресс по мышечным группам ---
         if (weekLoad.isNotEmpty()) {
             Text("Прогресс по мышечным группам", style = MaterialTheme.typography.titleMedium)
             Text(
@@ -375,10 +363,7 @@ fun ProfileScreen(vm: CoachViewModel) {
             val maxLoad = weekLoad.values.maxOrNull() ?: 1f
 
             Card(Modifier.fillMaxWidth()) {
-                Column(
-                    Modifier.padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     weekLoad.entries
                         .sortedByDescending { it.value }
                         .forEach { (group, load) ->
@@ -425,13 +410,14 @@ fun ProfileScreen(vm: CoachViewModel) {
             Text("Личные рекорды", style = MaterialTheme.typography.titleMedium)
             prs.entries.sortedByDescending { it.value }.forEach { (name, value) ->
                 val isTime = ExerciseLibrary.isTimeBased(name)
+                val displayName = ExerciseLibrary.info(name)?.nameRu ?: name
                 Card(Modifier.fillMaxWidth()) {
                     Row(
                         Modifier.padding(10.dp).fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(name, style = MaterialTheme.typography.bodyMedium)
+                        Text(displayName, style = MaterialTheme.typography.bodyMedium)
                         Text(
                             if (isTime) "${value.toInt()} сек"
                             else "${"%.1f".format(value)} кг",
@@ -499,7 +485,6 @@ fun ProfileScreen(vm: CoachViewModel) {
 @Composable
 private fun MeasurementChart(title: String, entries: List<Pair<Long, Double>>) {
     if (entries.isEmpty()) return
-    val context = androidx.compose.ui.platform.LocalContext.current
     val dateFmt = remember { SimpleDateFormat("dd.MM", Locale.getDefault()) }
     Column {
         Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
