@@ -1149,4 +1149,33 @@ object ProgramGenerator {
     }
         fun getStructuralBalance(days: Int = 30): List<BalanceRatio> =
         StructuralBalanceEngine.analyze(setLogs.value, days)
+            /**
+     * Объединяет два упражнения в суперсет.
+     * Если у обоих уже есть группа — разъединяет.
+     * Иначе — создаёт новую группу (max + 1) и назначает обоим.
+     */
+    fun toggleSuperset(ex1: ExerciseEntity, ex2: ExerciseEntity) {
+        viewModelScope.launch {
+            val dayId = ex1.dayId
+            val allInDay = db.exercise().forDay(dayId)
+            val currentGroups = allInDay.mapNotNull { it.supersetGroup }
+            val nextGroup = (currentGroups.maxOrNull() ?: 0) + 1
+
+            // Проверяем: если оба уже в одной группе — разъединяем
+            if (ex1.supersetGroup != null && ex1.supersetGroup == ex2.supersetGroup) {
+                db.exercise().updateSupersetGroupForIds(dayId, listOf(ex1.id, ex2.id), null)
+            } else {
+                // Если у одного уже есть группа — берём её, иначе создаём новую
+                val targetGroup = ex1.supersetGroup ?: ex2.supersetGroup ?: nextGroup
+                db.exercise().updateSupersetGroupForIds(dayId, listOf(ex1.id, ex2.id), targetGroup)
+            }
+        }
+    }
+
+    /** Разъединить упражнение из суперсета (сбросить группу). */
+    fun removeFromSuperset(ex: ExerciseEntity) {
+        viewModelScope.launch {
+            db.exercise().updateSupersetGroup(ex.id, null)
+        }
+    }
 }
