@@ -7,17 +7,17 @@ import org.json.JSONObject
 
 data class ExerciseInfo(
     val name: String,
-    val nameRu: String? = null,   // ← ДОБАВИТЬ
+    val nameRu: String? = null,
     val primaryMuscles: List<String>,
     val secondaryMuscles: List<String>,
     val equipment: String,
     val compound: Boolean,
-    val technique: String,          // Русские инструкции
-    val commonMistakes: List<String>, // Пока пусто, можно заполнить позже
-    val alternatives: List<String>,   // Пока пусто
+    val technique: String,
+    val commonMistakes: List<String>,
+    val alternatives: List<String>,
     val isTimeBased: Boolean = false,
-    val gifUrl: String? = null,       // Путь к GIF (например, "videos/0001-xxx.gif")
-    val imageUrl: String? = null      // Путь к миниатюре
+    val gifUrl: String? = null,
+    val imageUrl: String? = null
 )
 
 object ExerciseLibrary {
@@ -31,11 +31,29 @@ object ExerciseLibrary {
         if (initialized) return
         initialized = true
         _all = loadFromJson(context)
-        Log.i(TAG, "Loaded ${_all.size} exercises from new dataset")
+        Log.i(TAG, "Loaded ${_all.size} exercises")
     }
 
     fun info(name: String): ExerciseInfo? = _all[name]
-    fun alternatives(name: String): List<String> = _all[name]?.alternatives ?: emptyList()
+
+    /** Альтернативы: сначала из JSON (relations), потом динамически по группе мышц. */
+    fun alternatives(name: String): List<String> {
+        val info = _all[name] ?: return emptyList()
+        if (info.alternatives.isNotEmpty()) return info.alternatives
+
+        val muscles = info.primaryMuscles.map { it.lowercase() }.toSet()
+        if (muscles.isEmpty()) return emptyList()
+        return _all.values
+            .filter { it.name != name }
+            .filter { other ->
+                val otherMuscles = other.primaryMuscles.map { it.lowercase() }.toSet()
+                muscles.intersect(otherMuscles).isNotEmpty()
+            }
+            .sortedBy { if (it.compound == info.compound) 0 else 1 }
+            .take(5)
+            .map { it.name }
+    }
+
     fun isTimeBased(name: String): Boolean = _all[name]?.isTimeBased ?: false
 
     private fun loadFromJson(context: Context): Map<String, ExerciseInfo> {
@@ -43,66 +61,75 @@ object ExerciseLibrary {
         try {
             val jsonText = context.assets.open("exercises.json")
                 .bufferedReader().use { it.readText() }
-            val array = JSONArray(jsonText)
 
-            for (i in 0 until array.length()) {
+            val exercisesArray: JSONArray = try {
+                if (jsonText.trim().startsWith("[")) JSONArray(jsonText)
+                else JSONObject(jsonText).optJSONArray("exercises") ?: JSONArray()
+            } catch (_: Exception) { JSONArray() }
+
+            for (i in 0 until exercisesArray.length()) {
                 try {
-                    val ex = array.getJSONObject(i)
+                    val ex = exercisesArray.getJSONObject(i)
                     val name = ex.optString("name", "")
                     if (name.isEmpty()) continue
 
-                    // --- Мышцы ---
                     val primaryMuscles = mutableListOf<String>()
-                    ex.optString("target", "").takeIf { it.isNotBlank() }?.let { primaryMuscles += it }
-                    ex.optString("muscle_group", "").takeIf { it.isNotBlank() }?.let { primaryMuscles += it }
+                    ex.optJSONArray("primary_muscles")?.let { arr ->
+                        for (j in 0 until arr.length()) primaryMuscles += arr.getString(j)
+                    }
+                    ex.optString("target", "").takeIf { it.isNotBlank() }?.let { t ->
+                        if (primaryMuscles.none { it.equals(t, true) }) primaryMuscles += t
+                    }
+                    ex.optString("muscle_group", "").takeIf { it.isNotBlank() }?.let { t ->
+                        if (primaryMuscles.none { it.equals(t, true) }) primaryMuscles += t
+                    }
 
                     val secondaryMuscles = mutableListOf<String>()
                     ex.optJSONArray("secondary_muscles")?.let { arr ->
                         for (j in 0 until arr.length()) secondaryMuscles += arr.getString(j)
                     }
 
-                    // --- Инструкции на русском ---
-                    val instructionsObj = ex.optJSONObject("instructions")
-                    val technique = instructionsObj?.optString("ru", "") ?: ""
-                    // Если пошаговые шаги есть, можно склеить их:
-                    val stepsArray = ex.optJSONObject("instruction_steps")?.optJSONArray("ru")
-                    val techniqueFromSteps = if (stepsArray != null) {
-                        (0 until stepsArray.length()).joinToString(" ") { idx ->
-                            "${idx + 1}. ${stepsArray.getString(idx)}"
-                        }
-                    } else technique
-
-                    // --- Оборудование ---
                     val equipment = ex.optString("equipment", "")
 
-                    // --- Определяем compound (базовое) по эвристике ---
-                    val compound = equipment.contains("barbell", true) ||
+                    val mechanics = ex.optString("mechanic", "").lowercase()
+                    val compound = mechanics == "compound" ||
+                        equipment.contains("barbell", true) ||
                         equipment.contains("dumbbell", true) ||
                         name.contains("squat", true) ||
                         name.contains("deadlift", true) ||
                         name.contains("press", true) ||
                         name.contains("row", true)
 
-                    // --- Time-based (планка и т.п.) ---
                     val isTime = name.contains("plank", true) ||
                         name.contains("hold", true) ||
-                        name.contains("wall sit", true)
+                        name.contains("wall sit", true) ||
+                        name.contains("isometric", true)
 
-                    // --- Пути к медиа ---
+                    val technique = parseTechnique(ex)
+
+                    val tips = mutableListOf<String>()
+                    ex.optJSONArray("tips")?.let { arr ->
+                        for (j in 0 until arr.length()) tips += arr.getString(j)
+                    }
+
+                    val relations = parseRelations(ex)
+
                     val gifUrl = ex.optString("gif_url", "").takeIf { it.isNotBlank() }
-                    val imageUrl = ex.optString("image", "").takeIf { it.isNotBlank() }
+                    val imageUrl = ex.optString("image_url", "").takeIf { it.isNotBlank() }
+                        ?: ex.optString("image", "").takeIf { it.isNotBlank() }
 
-                    val nameRuFromJson = ex.optString("name_ru", "").takeIf { it.isNotBlank() }
-result[name] = ExerciseInfo(
-    name = name,
-    nameRu = nameRuFromJson,
+                    val nameRu = ex.optString("name_ru", "").takeIf { it.isNotBlank() }
+
+                    result[name] = ExerciseInfo(
+                        name = name,
+                        nameRu = nameRu,
                         primaryMuscles = primaryMuscles,
                         secondaryMuscles = secondaryMuscles,
                         equipment = equipment,
                         compound = compound,
-                        technique = techniqueFromSteps.ifBlank { technique },
-                        commonMistakes = emptyList(),
-                        alternatives = emptyList(),
+                        technique = technique,
+                        commonMistakes = tips.take(5),
+                        alternatives = relations,
                         isTimeBased = isTime,
                         gifUrl = gifUrl,
                         imageUrl = imageUrl
@@ -111,9 +138,65 @@ result[name] = ExerciseInfo(
                     Log.w(TAG, "Failed to parse exercise $i", e)
                 }
             }
+            Log.i(TAG, "Loaded ${result.size} from JSON")
         } catch (e: Exception) {
             Log.e(TAG, "Failed to load exercises.json", e)
         }
         return result
+    }
+
+    private fun parseTechnique(ex: JSONObject): String {
+        val instrObj = ex.optJSONObject("instructions")
+        if (instrObj != null) {
+            for (key in listOf("ru", "rus", "russian", "en", "eng", "english")) {
+                val s = instrObj.optString(key, "")
+                if (s.isNotBlank()) return s
+            }
+        }
+
+        val instrStr = ex.optString("instructions", "")
+        if (instrStr.isNotBlank() && instrStr.length > 10) return instrStr
+
+        val stepsObj = ex.optJSONObject("instruction_steps")
+        if (stepsObj != null) {
+            for (key in listOf("ru", "rus", "russian", "en", "eng", "english")) {
+                val arr = stepsObj.optJSONArray(key)
+                if (arr != null && arr.length() > 0) {
+                    return (0 until arr.length()).joinToString("\n") { idx ->
+                        "${idx + 1}. ${arr.getString(idx)}"
+                    }
+                }
+            }
+        }
+
+        val stepsArr = ex.optJSONArray("instruction_steps")
+        if (stepsArr != null && stepsArr.length() > 0) {
+            return (0 until stepsArr.length()).joinToString("\n") { idx ->
+                "${idx + 1}. ${stepsArr.getString(idx)}"
+            }
+        }
+
+        val desc = ex.optString("description", "")
+        if (desc.isNotBlank()) return desc
+
+        return ""
+    }
+
+    private fun parseRelations(ex: JSONObject): List<String> {
+        val result = mutableListOf<String>()
+        val rel = ex.optJSONArray("relations")
+        if (rel != null) {
+            for (i in 0 until rel.length()) {
+                val obj = rel.optJSONObject(i) ?: continue
+                val type = obj.optString("type", "").lowercase()
+                if (type == "alternative" || type == "variant" || type == "regression") {
+                    val name = obj.optString("name", "")
+                        .ifBlank { obj.optString("to", "") }
+                        .ifBlank { obj.optString("id", "") }
+                    if (name.isNotBlank()) result += name
+                }
+            }
+        }
+        return result.distinct().take(5)
     }
 }
