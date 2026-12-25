@@ -57,8 +57,6 @@ object ExerciseLibrary {
 
     private fun loadFromJson(context: Context): Map<String, ExerciseInfo> {
         val result = mutableMapOf<String, ExerciseInfo>()
-
-        // Загружаем маппинг русских названий (если файл есть)
         val namesRu = loadNamesRu(context)
 
         try {
@@ -76,7 +74,7 @@ object ExerciseLibrary {
                     val name = ex.optString("name", "")
                     if (name.isEmpty()) continue
 
-                    // --- Мышцы (с fallback на target/muscle_group) ---
+                    // --- Мышцы ---
                     val primaryMuscles = mutableListOf<String>()
                     ex.optJSONArray("primary_muscles")?.let { arr ->
                         for (j in 0 until arr.length()) primaryMuscles += arr.getString(j)
@@ -108,8 +106,7 @@ object ExerciseLibrary {
                         name.contains("wall sit", true) ||
                         name.contains("isometric", true)
 
-                    // --- Техника (fallback-цепочка) ---
-                    val technique = parseTechnique(ex)
+                    val techniqueParsed = parseTechnique(ex)
 
                     val tips = mutableListOf<String>()
                     ex.optJSONArray("tips")?.let { arr ->
@@ -122,20 +119,16 @@ object ExerciseLibrary {
                     val imageUrl = ex.optString("image_url", "").takeIf { it.isNotBlank() }
                         ?: ex.optString("image", "").takeIf { it.isNotBlank() }
 
-                    // --- Русское название: сначала из маппинга, потом из name_ru ---
+                    // --- Русское название: маппинг → name_ru → fallback ---
+                    val fallback = ExerciseFallback.map[name]
                     val nameRu = namesRu[name.lowercase()]
                         ?: ex.optString("name_ru", "").takeIf { it.isNotBlank() }
-// В конце цикла, перед result[name] = ExerciseInfo(...)
-val nameRuFinal = nameRu ?: ExerciseFallback.map[name]?.nameRu
-val techniqueFinal = technique.ifBlank { ExerciseFallback.map[name]?.technique ?: "" }
+                        ?: fallback?.nameRu
 
-result[name] = ExerciseInfo(
-    name = name,
-    nameRu = nameRuFinal,
-    // ...
-    technique = techniqueFinal,
-    // ...
-)
+                    // --- Техника: из JSON → fallback ---
+                    val techniqueFinal = techniqueParsed.ifBlank { fallback?.technique ?: "" }
+
+                    // ============ ПОЛНЫЙ конструктор (все параметры) ============
                     result[name] = ExerciseInfo(
                         name = name,
                         nameRu = nameRu,
@@ -143,7 +136,7 @@ result[name] = ExerciseInfo(
                         secondaryMuscles = secondaryMuscles,
                         equipment = equipment,
                         compound = compound,
-                        technique = technique,
+                        technique = techniqueFinal,
                         commonMistakes = tips.take(5),
                         alternatives = relations,
                         isTimeBased = isTime,
@@ -161,7 +154,6 @@ result[name] = ExerciseInfo(
         return result
     }
 
-    /** Загружает маппинг английское название → русское из assets/exercise_names_ru.json. */
     private fun loadNamesRu(context: Context): Map<String, String> {
         return try {
             val text = context.assets.open("exercise_names_ru.json")
@@ -180,9 +172,7 @@ result[name] = ExerciseInfo(
         }
     }
 
-    /** Пробует разные варианты структуры JSON для техники. */
     private fun parseTechnique(ex: JSONObject): String {
-        // 1. instructions как объект с языками
         val instrObj = ex.optJSONObject("instructions")
         if (instrObj != null) {
             for (key in listOf("ru", "rus", "russian", "en", "eng", "english")) {
@@ -191,11 +181,9 @@ result[name] = ExerciseInfo(
             }
         }
 
-        // 2. instructions как строка
         val instrStr = ex.optString("instructions", "")
         if (instrStr.isNotBlank() && instrStr.length > 10) return instrStr
 
-        // 3. instruction_steps как объект с массивами языков
         val stepsObj = ex.optJSONObject("instruction_steps")
         if (stepsObj != null) {
             for (key in listOf("ru", "rus", "russian", "en", "eng", "english")) {
@@ -208,7 +196,6 @@ result[name] = ExerciseInfo(
             }
         }
 
-        // 4. instruction_steps как плоский массив
         val stepsArr = ex.optJSONArray("instruction_steps")
         if (stepsArr != null && stepsArr.length() > 0) {
             return (0 until stepsArr.length()).joinToString("\n") { idx ->
@@ -216,7 +203,6 @@ result[name] = ExerciseInfo(
             }
         }
 
-        // 5. description
         val desc = ex.optString("description", "")
         if (desc.isNotBlank()) return desc
 
