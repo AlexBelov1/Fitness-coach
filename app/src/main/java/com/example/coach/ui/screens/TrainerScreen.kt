@@ -404,8 +404,12 @@ fun ExerciseCard(
                         info?.nameRu ?: ex.name,
                         fontWeight = FontWeight.Medium
                     )
-                    Text(
-                        "${ex.sets} × ${ex.repsLow}-${ex.repsHigh} · отдых ${ex.restSec}с",
+                                        Text(
+                        if (ex.repsPerSet != null && ex.repsPerSet.isNotBlank()) {
+                            "${ex.sets} × ${ex.repsPerSet} · отдых ${ex.restSec}с"
+                        } else {
+                            "${ex.sets} × ${ex.repsLow}-${ex.repsHigh} · отдых ${ex.restSec}с"
+                        },
                         style = MaterialTheme.typography.bodySmall
                     )
                     info?.let {
@@ -534,23 +538,34 @@ fun LogDialog(
         val done: MutableState<Boolean>
     )
 
-    val states = remember(dayName) {
+        val states = remember(dayName) {
         exercises.map { ex ->
             val isTime = ExerciseLibrary.isTimeBased(ex.name)
             val initW = ex.currentWeightKg.toString()
-            val initR = if (isTime) "60" else ((ex.repsLow + ex.repsHigh) / 2).toString()
+
+            // Схема повторов по подходам
+            val schemeList: List<Int>? = ex.repsPerSet
+                ?.split(",")
+                ?.mapNotNull { it.trim().toIntOrNull() }
+                ?.takeIf { it.isNotEmpty() && it.size == ex.sets }
+
+            val approaches = List(ex.sets) { idx ->
+                val initR = if (isTime) "60"
+                else schemeList?.getOrNull(idx)?.toString()
+                    ?: ((ex.repsLow + ex.repsHigh) / 2).toString()
+                ApproachState(
+                    weight = mutableStateOf(initW),
+                    reps = mutableStateOf(initR),
+                    repsLeft = mutableStateOf(initR),
+                    repsRight = mutableStateOf(initR),
+                    done = mutableStateOf(true)
+                )
+            }
+
             ExerciseState(
                 ex = ex,
                 isTime = isTime,
-                approaches = List(ex.sets) {
-                    ApproachState(
-                        weight = mutableStateOf(initW),
-                        reps = mutableStateOf(initR),
-                        repsLeft = mutableStateOf(initR),
-                        repsRight = mutableStateOf(initR),
-                        done = mutableStateOf(true)
-                    )
-                },
+                approaches = approaches,
                 rpe = mutableStateOf(if (useRir) 2f else 7f),
                 done = mutableStateOf(true)
             )
@@ -584,8 +599,20 @@ fun LogDialog(
                                     modifier = Modifier.weight(1f)
                                 )
                             }
-                            Text(
-                                "Цель: ${state.ex.sets} × ${state.ex.repsLow}-${state.ex.repsHigh}${if (state.isTime) " сек" else ""}",
+                                                        Text(
+                                buildString {
+                                    append("Цель: ")
+                                    if (state.ex.repsPerSet != null && state.ex.repsPerSet.isNotBlank()) {
+                                        append(state.ex.sets)
+                                        append(" × ")
+                                        append(state.ex.repsPerSet)
+                                        append(" повт.")
+                                    } else if (state.isTime) {
+                                        append("${state.ex.sets} × ${state.ex.repsLow}-${state.ex.repsHigh} сек")
+                                    } else {
+                                        append("${state.ex.sets} × ${state.ex.repsLow}-${state.ex.repsHigh} повт.")
+                                    }
+                                },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
