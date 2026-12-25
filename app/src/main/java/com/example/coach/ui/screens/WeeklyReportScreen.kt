@@ -30,6 +30,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.coach.domain.LifeScoreEngine
 import com.example.coach.ui.CoachViewModel
 import com.example.coach.ui.components.MuscleMap
+import android.content.Intent
+import androidx.compose.ui.platform.LocalContext
+import com.example.coach.util.ShareUtils
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -49,7 +52,7 @@ fun WeeklyReportScreen(vm: CoachViewModel, onBack: () -> Unit) {
 
     val p = profile ?: return
     val dateFmt = remember { SimpleDateFormat("dd.MM", Locale("ru")) }
-
+    val context = LocalContext.current
     val weekStart = remember(p.weekStartsMonday) {
         com.example.coach.domain.WeekUtils.startOfWeek(p.weekStartsMonday)
     }
@@ -115,7 +118,21 @@ fun WeeklyReportScreen(vm: CoachViewModel, onBack: () -> Unit) {
             weightLogs = weights
         )
     }
-
+            OutlinedButton(
+            onClick = {
+                val text = ShareUtils.buildWeeklyReportShareText(
+                    profile = p,
+                    logsThisWeek = logsThisWeek,
+                    prevLogs = prevLogs,
+                    totalVolume = totalVolume,
+                    avgRpe = avgRpe,
+                    weightChange = weightChange,
+                    newPRs = newPRs
+                )
+                ShareUtils.shareText(context, text)
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("📤 Поделиться отчётом") }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
