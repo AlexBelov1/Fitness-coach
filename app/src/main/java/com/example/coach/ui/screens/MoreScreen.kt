@@ -25,6 +25,8 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.Icons
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -57,6 +59,7 @@ import com.example.coach.ui.screens.ChallengesScreen
 import com.example.coach.ui.screens.DietPlansScreen
 import com.example.coach.ui.screens.GoalsScreen
 import com.example.coach.ui.screens.BreathingScreen
+import com.example.coach.util.ShareUtils
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -339,14 +342,17 @@ fun MoreScreen(
         Spacer(Modifier.height(20.dp))
 
         // ============ ДОСТИЖЕНИЯ ============
-        Text("Достижения", style = MaterialTheme.typography.headlineSmall)
+                Text("Достижения", style = MaterialTheme.typography.headlineSmall)
         AchievementEngine.all.forEach { a ->
             val isUnlocked = a.code in unlocked
             Card(Modifier.fillMaxWidth()) {
-                Row(Modifier.padding(12.dp)) {
+                Row(
+                    Modifier.padding(12.dp).fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Text(if (isUnlocked) "🏆" else "🔒", style = MaterialTheme.typography.titleLarge)
                     Spacer(Modifier.width(12.dp))
-                    Column {
+                    Column(Modifier.weight(1f)) {
                         Text(a.title, fontWeight = FontWeight.Medium)
                         Text(a.description, style = MaterialTheme.typography.bodySmall)
                         if (isUnlocked) {
@@ -359,10 +365,22 @@ fun MoreScreen(
                             }
                         }
                     }
+                    if (isUnlocked) {
+                        IconButton(onClick = {
+                            achievements.firstOrNull { it.code == a.code }?.let { ach ->
+                                val text = ShareUtils.buildAchievementShareText(ach)
+                                ShareUtils.shareText(ctx, text)
+                            }
+                        }) {
+                            Icon(
+                                Icons.Default.Share,
+                                contentDescription = "Поделиться"
+                            )
+                        }
+                    }
                 }
             }
         }
-
         Spacer(Modifier.height(20.dp))
 
         // ============ ОБОРУДОВАНИЕ ============
