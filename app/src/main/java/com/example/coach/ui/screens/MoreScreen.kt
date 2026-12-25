@@ -56,6 +56,7 @@ import com.example.coach.widget.TrainerWidgetReceiver
 import com.example.coach.ui.screens.ChallengesScreen
 import com.example.coach.ui.screens.DietPlansScreen
 import com.example.coach.ui.screens.GoalsScreen
+import com.example.coach.ui.screens.BreathingScreen
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -106,6 +107,7 @@ fun MoreScreen(
     var showChallenges by remember { mutableStateOf(false) }
     var showDietPlans by remember { mutableStateOf(false) }
     var showGoals by remember { mutableStateOf(false) }
+    var showBreathing by remember { mutableStateOf(false) }
     var smartWater by remember { mutableStateOf(profile.smartWaterEnabled) }
     var smartWeighin by remember { mutableStateOf(profile.smartWeighinEnabled) }
     var smartCheckIn by remember { mutableStateOf(profile.smartCheckInEnabled) }
@@ -190,6 +192,10 @@ fun MoreScreen(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        if (showBreathing) {
+            BreathingScreen(onBack = { showBreathing = false })
+            return
+        }
         if (showGoals) {
             GoalsScreen(vm = vm, onBack = { showGoals = false })
             return
@@ -206,6 +212,17 @@ fun MoreScreen(
             HealthConnectScreen(vm = vm, onBack = { showHealthConnect = false })
             return
         }
+                Text("Дыхательные практики", style = MaterialTheme.typography.headlineSmall)
+        Text(
+            "Box breathing, 4-7-8, резонансное дыхание — 5 минут в день для снижения стресса и улучшения сна.",
+            style = MaterialTheme.typography.bodySmall
+        )
+        Button(
+            onClick = { showBreathing = true },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("🌬️ Открыть дыхательные практики") }
+
+        Spacer(Modifier.height(20.dp))
                 Text("Цели", style = MaterialTheme.typography.headlineSmall)
         Text(
             "Поставь цель и получи план достижения с прогнозом даты.",
