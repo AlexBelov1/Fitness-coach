@@ -7,7 +7,13 @@ class FoodRepository(
     private val db: AppDatabase,
     private val api: OpenFoodFactsApi
 ) {
-    /** Ищет продукт по штрихкоду: сначала локально, потом в Open Food Facts. */
+
+    /** Конвертация sodium (г) в соль (г): соль = натрий × 2.5. */
+    private fun saltFromNutriments(n: OffNutriments?): Double {
+        if (n == null) return 0.0
+        return n.salt100g ?: (n.sodium100g?.times(2.5) ?: 0.0)
+    }
+
     suspend fun getProductByBarcode(barcode: String): FoodProductEntity? {
         db.foodDao().getProductByBarcode(barcode)?.let { return it }
 
@@ -24,6 +30,9 @@ class FoodRepository(
                     proteinsPer100g = n?.proteins100g ?: 0.0,
                     fatsPer100g = n?.fat100g ?: 0.0,
                     carbsPer100g = n?.carbohydrates100g ?: 0.0,
+                    fiberPer100g = n?.fiber100g ?: 0.0,
+                    saltPer100g = saltFromNutriments(n),
+                    sugarPer100g = n?.sugars100g ?: 0.0,
                     isUserCreated = false
                 )
                 db.foodDao().insertProduct(product)
@@ -34,7 +43,6 @@ class FoodRepository(
         }
     }
 
-    /** Поиск по названию: сначала локально, потом в Open Food Facts. */
     suspend fun searchProducts(query: String): List<FoodProductEntity> {
         val local = db.foodDao().searchProducts(query)
         if (local.isNotEmpty()) return local
@@ -53,6 +61,9 @@ class FoodRepository(
                     proteinsPer100g = n.proteins100g ?: 0.0,
                     fatsPer100g = n.fat100g ?: 0.0,
                     carbsPer100g = n.carbohydrates100g ?: 0.0,
+                    fiberPer100g = n.fiber100g ?: 0.0,
+                    saltPer100g = saltFromNutriments(n),
+                    sugarPer100g = n.sugars100g ?: 0.0,
                     isUserCreated = false
                 )
             } ?: emptyList()
