@@ -16,6 +16,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -61,7 +62,7 @@ fun ProfileScreen(vm: CoachViewModel) {
 
     val p = profile ?: return
     val dateFmt = remember { SimpleDateFormat("dd.MM.yy", Locale.getDefault()) }
-
+    val context = androidx.compose.ui.platform.LocalContext.current
     var showEditQuestionnaire by remember { mutableStateOf(false) }
     var showPhotoCompare by remember { mutableStateOf(false) }
     var showWeeklyReport by remember { mutableStateOf(false) }
