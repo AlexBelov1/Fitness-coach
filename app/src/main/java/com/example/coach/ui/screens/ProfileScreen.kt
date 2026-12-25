@@ -41,6 +41,7 @@ import com.example.coach.domain.OneRepMax
 import com.example.coach.ui.CoachViewModel
 import com.example.coach.ui.components.MuscleMap
 import com.example.coach.ui.screens.PhotoCompareScreen
+import com.example.coach.util.ShareUtils
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -106,6 +107,18 @@ fun ProfileScreen(vm: CoachViewModel) {
         Text("Профиль", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
 
         Button({ showWeeklyReport = true }, Modifier.fillMaxWidth()) { Text("📊 Недельный отчёт") }
+            OutlinedButton(
+            onClick = {
+                val text = ShareUtils.buildProgressShareText(
+                    profile = p,
+                    weights = weights,
+                    setLogs = setLogs,
+                    logs = logs
+                )
+                ShareUtils.shareText(context, text)
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("📤 Поделиться прогрессом") }
         Button({ showPhotoCompare = true }, Modifier.fillMaxWidth()) { Text("📸 Сравнить фото") }
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
@@ -485,6 +498,7 @@ fun ProfileScreen(vm: CoachViewModel) {
 @Composable
 private fun MeasurementChart(title: String, entries: List<Pair<Long, Double>>) {
     if (entries.isEmpty()) return
+    val context = androidx.compose.ui.platform.LocalContext.current
     val dateFmt = remember { SimpleDateFormat("dd.MM", Locale.getDefault()) }
     Column {
         Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
