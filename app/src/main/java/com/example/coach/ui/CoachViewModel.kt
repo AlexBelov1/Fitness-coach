@@ -816,6 +816,22 @@ class CoachViewModel(app: Application) : AndroidViewModel(app) {
             val trimmed = name.trim()
             if (trimmed.isNotEmpty()) db.day().updateDayName(dayId, trimmed)
         }
+        /**
+     * Устанавливает схему повторов по подходам.
+     * Например: "12,10,8,6" — 4 подхода с разными повторами.
+     * Пустая строка или null — используется стандартный диапазон repsLow..repsHigh.
+     */
+    fun setRepsPerSet(exerciseId: Long, scheme: String?) {
+        viewModelScope.launch {
+            val cleaned = scheme
+                ?.split(",")
+                ?.mapNotNull { it.trim().toIntOrNull() }
+                ?.filter { it in 1..100 }
+                ?.joinToString(",")
+                ?.takeIf { it.isNotBlank() }
+            db.exercise().updateRepsPerSet(exerciseId, cleaned)
+        }
+    }
     }
         // ============================ ПЛАНЫ ПИТАНИЯ ============================
 
